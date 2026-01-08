@@ -126,9 +126,21 @@ export async function registerRoutes(
 
   // Likes
   app.post(api.restaurants.swipe.path, async (req, res) => {
-    const input = api.restaurants.swipe.input.parse(req.body);
-    const like = await storage.createLike(input);
-    res.status(201).json(like);
+    try {
+      const input = api.restaurants.swipe.input.parse(req.body);
+      const like = await storage.createLike(input);
+      res.status(201).json(like);
+    } catch (err) {
+      console.error("Swipe error:", err);
+      res.status(500).json({ message: "Failed to record swipe" });
+    }
+  });
+
+  app.get("/api/matches", async (req, res) => {
+    const sessionId = req.query.sessionId as string;
+    if (!sessionId) return res.status(400).json({ message: "Session ID required" });
+    const matches = await storage.getLikes(sessionId);
+    res.json(matches.filter(m => m.liked));
   });
 
   return httpServer;

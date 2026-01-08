@@ -114,6 +114,20 @@ export function useRestaurants() {
   });
 }
 
+export function useMatches() {
+  const sessionId = getStoredSessionId();
+  return useQuery({
+    queryKey: ["/api/matches", sessionId],
+    queryFn: async () => {
+      if (!sessionId) return [];
+      const res = await fetch(`/api/matches?sessionId=${sessionId}`);
+      if (!res.ok) throw new Error("Failed to fetch matches");
+      return res.json();
+    },
+    enabled: !!sessionId,
+  });
+}
+
 export function useSwipeRestaurant() {
   return useMutation({
     mutationFn: async (data: z.infer<typeof api.restaurants.swipe.input>) => {

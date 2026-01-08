@@ -32,6 +32,13 @@ export const likes = pgTable("likes", {
   sessionId: text("session_id").notNull(),
   restaurantId: integer("restaurant_id").notNull(),
   liked: boolean("liked").notNull(),
+  name: text("name"),
+  cuisine: text("cuisine"),
+  address: text("address"),
+  rating: text("rating"),
+  priceLevel: text("price_level"),
+  imageUrl: text("image_url"),
+  category: text("category").default("food"),
 });
 
 // Schemas
@@ -54,3 +61,4 @@ export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
 export type Restaurant = typeof restaurants.$inferSelect;
 export type Like = typeof likes.$inferSelect;
+export type InsertLike = z.infer<typeof insertLikeSchema>;

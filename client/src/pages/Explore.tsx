@@ -24,7 +24,14 @@ export default function Explore() {
     swipeRestaurant({
       sessionId: session.sessionId,
       restaurantId: restaurant.id,
-      liked: isLike
+      liked: isLike,
+      name: restaurant.name,
+      cuisine: restaurant.cuisine,
+      address: restaurant.address,
+      rating: restaurant.rating,
+      priceLevel: restaurant.priceLevel,
+      imageUrl: restaurant.imageUrl,
+      category: session.mode || "food"
     }, {
       onSuccess: () => {
         if (isLike) {
