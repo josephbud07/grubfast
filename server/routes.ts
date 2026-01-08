@@ -84,12 +84,20 @@ export async function registerRoutes(
     }
 
     try {
-      const type = mode === "nightlife" ? "bars and clubs" : "restaurants";
-      const prompt = `Suggest 5 popular ${type} in ${session.location} that match these categories: ${session.selectedCuisines?.join(", ") || "any"}. 
-      Return JSON array with fields: name, cuisine, rating (0-5), priceLevel ($, $$, $$$), address, shortDescription.`;
+      const type = mode === "nightlife" ? "bars, clubs, and nightlife venues" : "restaurants";
+      const categories = session.selectedCuisines?.join(", ") || "any";
+      const prompt = `Suggest 5 popular ${type} in ${session.location} that match these categories: ${categories}. 
+      Return JSON array with fields: name, cuisine, rating (0-5), priceLevel ($, $$, $$$), address, shortDescription. 
+      Ensure the results are specifically for ${mode} and are currently highly rated in ${session.location}.`;
 
       const completion = await openai.chat.completions.create({
-        messages: [{ role: "user", content: prompt }],
+        messages: [
+          { 
+            role: "system", 
+            content: `You are a helpful assistant that recommends ${mode === "nightlife" ? "nightlife venues" : "restaurants"}. Always respond with a JSON object containing an array named "restaurants".` 
+          },
+          { role: "user", content: prompt }
+        ],
         model: "gpt-4o",
         response_format: { type: "json_object" },
       });
