@@ -44,10 +44,8 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  async getRestaurantsByCuisine(cuisines: string[]): Promise<Restaurant[]> {
-    // In a real app, this would query DB. Here we might return cached ones.
-    // For now, return all and filter in memory or let route handle AI generation
-    return await db.select().from(restaurants);
+  async getRestaurantsByCuisine(cuisines: string[], category: string = "food"): Promise<Restaurant[]> {
+    return await db.select().from(restaurants).where(eq(restaurants.category, category));
   }
 
   async createRestaurant(restaurant: Restaurant): Promise<Restaurant> {

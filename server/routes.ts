@@ -48,7 +48,11 @@ export async function registerRoutes(
   });
 
   // Cuisines
-  app.get(api.cuisines.list.path, (_req, res) => {
+  app.get(api.cuisines.list.path, (req, res) => {
+    const mode = req.query.mode as string;
+    if (mode === "nightlife") {
+      return res.json(["Cocktail Bar", "Dive Bar", "Nightclub", "Wine Bar", "Brewery", "Pub", "Sports Bar", "Speakeasy"]);
+    }
     const cuisines = [
       "Italian", "Mexican", "Japanese", "Chinese", "Indian", 
       "Thai", "American", "French", "Mediterranean", "Korean", "Vietnamese"
@@ -63,11 +67,16 @@ export async function registerRoutes(
     
     if (!session) return res.status(404).json({ message: "Session not found" });
 
-    // Try to get from DB first (if we cached them)
-    // For MVP, let's just ask OpenAI every time or use mock data if no key
-    
-    if (!process.env.OPENAI_API_KEY) {
+    const mode = session.mode || "food";
+
+    if (!process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
       // Mock Data
+      if (mode === "nightlife") {
+        return res.json([
+          { id: 3, name: "Neon Lounge", cuisine: "Cocktail Bar", rating: "4.7", priceLevel: "$$$", address: "789 Neon Way", imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b" },
+          { id: 4, name: "The Pub", cuisine: "Pub", rating: "4.2", priceLevel: "$$", address: "321 Oak St", imageUrl: "https://images.unsplash.com/photo-1572116469696-31de0f17cc34" },
+        ]);
+      }
       return res.json([
         { id: 1, name: "Mock Pizza", cuisine: "Italian", rating: "4.5", priceLevel: "$$", address: "123 Main St", imageUrl: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002" },
         { id: 2, name: "Mock Tacos", cuisine: "Mexican", rating: "4.8", priceLevel: "$", address: "456 Side St", imageUrl: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47" },
@@ -75,7 +84,8 @@ export async function registerRoutes(
     }
 
     try {
-      const prompt = `Suggest 5 popular restaurants in ${session.location} that serve ${session.selectedCuisines?.join(", ") || "food"}. 
+      const type = mode === "nightlife" ? "bars and clubs" : "restaurants";
+      const prompt = `Suggest 5 popular ${type} in ${session.location} that match these categories: ${session.selectedCuisines?.join(", ") || "any"}. 
       Return JSON array with fields: name, cuisine, rating (0-5), priceLevel ($, $$, $$$), address, shortDescription.`;
 
       const completion = await openai.chat.completions.create({
@@ -87,23 +97,21 @@ export async function registerRoutes(
       const content = completion.choices[0].message.content;
       const data = JSON.parse(content || "{\"restaurants\": []}");
       
-      // Transform and return (we could save to DB here)
       const results = (data.restaurants || []).map((r: any, i: number) => ({
-        id: i + 100, // Pseudo ID
+        id: i + 100,
         name: r.name,
         cuisine: r.cuisine,
         rating: String(r.rating),
         priceLevel: r.priceLevel,
         address: r.address,
-        imageUrl: `https://source.unsplash.com/800x600/?restaurant,${r.cuisine}`
+        imageUrl: `https://source.unsplash.com/800x600/?${mode === "nightlife" ? "bar" : "restaurant"},${r.cuisine}`
       }));
       
       res.json(results);
     } catch (error) {
       console.error("OpenAI Error:", error);
-      // Fallback
       res.json([
-        { id: 1, name: "Fallback Bistro", cuisine: "American", rating: "4.0", priceLevel: "$$", address: "Downtown", imageUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4" }
+        { id: 1, name: "Fallback Spot", cuisine: mode === "nightlife" ? "Bar" : "American", rating: "4.0", priceLevel: "$$", address: "Downtown", imageUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4" }
       ]);
     }
   });

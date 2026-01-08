@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -11,6 +11,8 @@ export const sessions = pgTable("sessions", {
   priceRange: text("price_range").default("1,2,3"), // "1,2,3,4"
   selectedCuisines: text("selected_cuisines").array(), // ["Italian", "Mexican"]
   isActive: boolean("is_active").default(true),
+  mode: text("mode").default("food"), // "food" or "nightlife"
+  isAgeVerified: boolean("is_age_verified").default(false),
 });
 
 export const restaurants = pgTable("restaurants", {
@@ -22,6 +24,7 @@ export const restaurants = pgTable("restaurants", {
   priceLevel: text("price_level"), // "$$"
   imageUrl: text("image_url"),
   source: text("source").default("ai"), // "ai" or "manual"
+  category: text("category").default("food"), // "food" or "nightlife"
 });
 
 export const likes = pgTable("likes", {
@@ -35,10 +38,13 @@ export const likes = pgTable("likes", {
 export const insertSessionSchema = createInsertSchema(sessions).omit({ 
   id: true, 
   selectedCuisines: true, 
-  isActive: true 
+  isActive: true,
+  isAgeVerified: true
 });
 export const updateSessionSchema = createInsertSchema(sessions).pick({
   selectedCuisines: true,
+  mode: true,
+  isAgeVerified: true,
 });
 
 export const insertLikeSchema = createInsertSchema(likes).omit({ id: true });
