@@ -13,6 +13,8 @@ const formSchema = z.object({
   location: z.string().min(2, "Please enter a valid location"),
   radius: z.array(z.number()).min(1),
   priceRange: z.array(z.string()).min(1, "Select at least one price range"),
+  mode: z.enum(["food", "nightlife"]),
+  isAgeVerified: z.boolean(),
 });
 
 export default function Landing() {
@@ -24,11 +26,17 @@ export default function Landing() {
       location: "",
       radius: [5],
       priceRange: ["2", "3"],
+      mode: "food",
+      isAgeVerified: false,
     },
   });
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
-    // Generate a random session ID
+    if (values.mode === "nightlife" && !values.isAgeVerified) {
+      form.setError("isAgeVerified", { message: "You must be 21+ to enter nightlife mode" });
+      return;
+    }
+
     const sessionId = crypto.randomUUID();
     
     createSession({
@@ -36,8 +44,12 @@ export default function Landing() {
       location: values.location,
       radius: values.radius[0],
       priceRange: values.priceRange.join(","),
+      mode: values.mode,
+      isAgeVerified: values.isAgeVerified,
     });
   };
+
+  const mode = form.watch("mode");
 
   const togglePrice = (val: string) => {
     const current = form.getValues("priceRange");
@@ -72,6 +84,66 @@ export default function Landing() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
               
+              <FormField
+                control={form.control}
+                name="mode"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="flex items-center gap-2 text-base font-semibold">
+                      Mode
+                    </FormLabel>
+                    <FormControl>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant={field.value === "food" ? "default" : "outline"}
+                          className="flex-1 rounded-xl"
+                          onClick={() => {
+                            field.onChange("food");
+                            form.setValue("isAgeVerified", false);
+                          }}
+                        >
+                          Food
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={field.value === "nightlife" ? "default" : "outline"}
+                          className="flex-1 rounded-xl"
+                          onClick={() => field.onChange("nightlife")}
+                        >
+                          Nightlife (21+)
+                        </Button>
+                      </div>
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              {mode === "nightlife" && (
+                <FormField
+                  control={form.control}
+                  name="isAgeVerified"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-xl border p-4">
+                      <FormControl>
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 mt-1"
+                          checked={field.value}
+                          onChange={field.onChange}
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>
+                          I am 21+ or of legal drinking age
+                        </FormLabel>
+                        <FormMessage />
+                      </div>
+                    </FormItem>
+                  )}
+                />
+              )}
+
               <FormField
                 control={form.control}
                 name="location"

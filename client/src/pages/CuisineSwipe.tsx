@@ -10,7 +10,7 @@ import { Loader2, ArrowRight } from "lucide-react";
 export default function CuisineSwipe() {
   const [, setLocation] = useLocation();
   const { data: session } = useSession();
-  const { data: cuisines, isLoading } = useCuisines();
+  const { data: cuisines, isLoading } = useCuisines(session?.mode);
   const { mutate: updateSession } = useUpdateSession();
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -28,13 +28,14 @@ export default function CuisineSwipe() {
     
     if (direction === "right") {
       const cuisine = cuisines[currentIndex];
-      setSelectedCuisines(prev => [...prev, cuisine]);
-    }
-
-    if (currentIndex >= cuisines.length - 1) {
-      finishSelection([...selectedCuisines, ...(direction === "right" ? [cuisines[currentIndex]] : [])]);
+      const finalSelection = [...selectedCuisines, cuisine];
+      finishSelection(finalSelection);
     } else {
-      setCurrentIndex(prev => prev + 1);
+      if (currentIndex >= cuisines.length - 1) {
+        finishSelection(selectedCuisines);
+      } else {
+        setCurrentIndex(prev => prev + 1);
+      }
     }
   };
 

@@ -25,9 +25,15 @@ export default function Explore() {
       sessionId: session.sessionId,
       restaurantId: restaurant.id,
       liked: isLike
+    }, {
+      onSuccess: () => {
+        if (isLike) {
+          setLocation("/matches");
+        } else {
+          setCurrentIndex(prev => prev + 1);
+        }
+      }
     });
-
-    setCurrentIndex(prev => prev + 1);
   };
 
   if (isLoading) {

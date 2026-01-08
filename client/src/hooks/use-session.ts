@@ -82,11 +82,12 @@ export function useUpdateSession() {
   });
 }
 
-export function useCuisines() {
+export function useCuisines(mode?: string) {
   return useQuery({
-    queryKey: [api.cuisines.list.path],
+    queryKey: [api.cuisines.list.path, { mode }],
     queryFn: async () => {
-      const res = await fetch(api.cuisines.list.path);
+      const url = mode ? `${api.cuisines.list.path}?mode=${mode}` : api.cuisines.list.path;
+      const res = await fetch(url);
       if (!res.ok) throw new Error("Failed to fetch cuisines");
       return api.cuisines.list.responses[200].parse(await res.json());
     },
