@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import OpenAI from "openai";
+import bcrypt from "bcryptjs";
 
 // Initialize OpenAI client - Replit handles the key via the integration
 const openai = new OpenAI({ 
@@ -148,20 +149,45 @@ export async function registerRoutes(
 
   // ============ USER ROUTES ============
   
-  // Create or get user (simple auth stub)
-  app.post("/api/users", async (req, res) => {
+  // Register new user
+  app.post("/api/auth/register", async (req, res) => {
     try {
-      const { email, displayName } = req.body;
-      if (!email) return res.status(400).json({ message: "Email required" });
+      const { email, password, displayName } = req.body;
+      if (!email || !password) return res.status(400).json({ message: "Email and password required" });
       
-      let user = await storage.getUserByEmail(email);
-      if (!user) {
-        user = await storage.createUser({ email, displayName });
-      }
-      res.status(201).json(user);
+      const existing = await storage.getUserByEmail(email);
+      if (existing) return res.status(409).json({ message: "Email already registered" });
+      
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const user = await storage.createUser({ email, password: hashedPassword, displayName });
+      
+      // Don't return password to client
+      const { password: _, ...safeUser } = user;
+      res.status(201).json(safeUser);
     } catch (err) {
-      console.error("User creation error:", err);
-      res.status(500).json({ message: "Failed to create user" });
+      console.error("Registration error:", err);
+      res.status(500).json({ message: "Failed to create account" });
+    }
+  });
+
+  // Login user
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      if (!email || !password) return res.status(400).json({ message: "Email and password required" });
+      
+      const user = await storage.getUserByEmail(email);
+      if (!user) return res.status(401).json({ message: "Invalid email or password" });
+      
+      const validPassword = await bcrypt.compare(password, user.password);
+      if (!validPassword) return res.status(401).json({ message: "Invalid email or password" });
+      
+      // Don't return password to client
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (err) {
+      console.error("Login error:", err);
+      res.status(500).json({ message: "Login failed" });
     }
   });
 
@@ -169,62 +195,70 @@ export async function registerRoutes(
     const userId = parseInt(req.params.userId);
     const user = await storage.getUserById(userId);
     if (!user) return res.status(404).json({ message: "User not found" });
-    res.json(user);
+    
+    // Don't return password to client
+    const { password: _, ...safeUser } = user;
+    res.json(safeUser);
   });
 
-  // Get subscription plans
-  app.get("/api/subscriptions/plans", (req, res) => {
-    res.json([
-      {
-        code: "free",
-        name: "Free",
-        price: 0,
-        benefits: ["5 swipes per day", "Basic recommendations", "View matches"]
-      },
-      {
-        code: "premium",
-        name: "Premium",
-        price: 9.99,
-        benefits: ["Unlimited swipes", "Smart AI recommendations", "Save favorites", "Priority support"]
-      },
-      {
-        code: "groups",
-        name: "Groups",
-        price: 14.99,
-        benefits: ["Everything in Premium", "Create voting groups", "Invite friends", "Decision history", "Group analytics"]
-      }
-    ]);
+  // Get premium info (single $2.99 one-time purchase)
+  app.get("/api/premium/info", (req, res) => {
+    res.json({
+      price: 2.99,
+      currency: "USD",
+      type: "one-time",
+      benefits: [
+        "Unlimited swipes",
+        "Smart AI recommendations", 
+        "Save favorites",
+        "Group Mode - decide with friends",
+        "Premium support"
+      ]
+    });
   });
 
-  // Update user subscription
-  app.post("/api/subscriptions/upgrade", async (req, res) => {
+  // Purchase premium (one-time $2.99)
+  app.post("/api/premium/purchase", async (req, res) => {
     try {
-      const { userId, plan } = req.body;
-      if (!userId || !plan) return res.status(400).json({ message: "userId and plan required" });
+      const { userId } = req.body;
+      if (!userId) return res.status(400).json({ message: "userId required" });
       
-      const user = await storage.updateUserPlan(userId, plan);
-      res.json(user);
+      const user = await storage.upgradeToPremium(userId);
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
     } catch (err) {
-      console.error("Upgrade error:", err);
-      res.status(500).json({ message: "Failed to upgrade plan" });
+      console.error("Purchase error:", err);
+      res.status(500).json({ message: "Failed to process purchase" });
     }
   });
 
-  // Check swipe limit
+  // Check swipe limit (5 swipes per day, resets after 24 hours)
   app.get("/api/users/:userId/swipe-status", async (req, res) => {
     const userId = parseInt(req.params.userId);
     const user = await storage.getUserById(userId);
     if (!user) return res.status(404).json({ message: "User not found" });
     
+    // Check if 24 hours have passed since last reset
+    const now = new Date();
+    const lastReset = user.lastSwipeReset ? new Date(user.lastSwipeReset) : now;
+    const hoursSinceReset = (now.getTime() - lastReset.getTime()) / (1000 * 60 * 60);
+    
+    let swipesUsedToday = user.swipesUsedToday || 0;
+    if (hoursSinceReset >= 24) {
+      // Reset swipes if 24 hours passed
+      await storage.resetSwipeCount(userId);
+      swipesUsedToday = 0;
+    }
+    
     const FREE_SWIPE_LIMIT = 5;
-    const isPremium = user.plan === "premium" || user.plan === "groups";
-    const swipesRemaining = isPremium ? Infinity : Math.max(0, FREE_SWIPE_LIMIT - (user.swipesUsedToday || 0));
+    const swipesRemaining = Math.max(0, FREE_SWIPE_LIMIT - swipesUsedToday);
     
     res.json({
-      plan: user.plan,
-      swipesUsedToday: user.swipesUsedToday || 0,
+      isPremium: user.isPremium || false,
+      swipesUsedToday,
       swipesRemaining,
-      canSwipe: isPremium || swipesRemaining > 0
+      canSwipe: swipesRemaining > 0,
+      nextResetHours: Math.max(0, 24 - hoursSinceReset)
     });
   });
 
@@ -245,7 +279,7 @@ export async function registerRoutes(
     const userId = parseInt(req.params.userId);
     const user = await storage.getUserById(userId);
     if (!user) return res.status(404).json({ message: "User not found" });
-    if (user.plan === "free") return res.status(403).json({ message: "Premium feature" });
+    if (!user.isPremium) return res.status(403).json({ message: "Premium feature" });
     
     const favorites = await storage.getFavoritesByUser(userId);
     res.json(favorites);
@@ -256,7 +290,7 @@ export async function registerRoutes(
       const { userId, restaurantId, name, cuisine, address, rating, priceLevel, imageUrl, category } = req.body;
       const user = await storage.getUserById(userId);
       if (!user) return res.status(404).json({ message: "User not found" });
-      if (user.plan === "free") return res.status(403).json({ message: "Premium feature" });
+      if (!user.isPremium) return res.status(403).json({ message: "Premium feature" });
       
       const favorite = await storage.createFavorite({
         userId, restaurantId, name, cuisine, address, rating, priceLevel, imageUrl, category
@@ -298,7 +332,7 @@ export async function registerRoutes(
       
       const user = await storage.getUserById(ownerId);
       if (!user) return res.status(404).json({ message: "User not found" });
-      if (user.plan !== "groups") return res.status(403).json({ message: "Groups plan required" });
+      if (!user.isPremium) return res.status(403).json({ message: "Premium required for Group Mode" });
       
       const inviteCode = generateInviteCode();
       const group = await storage.createGroup({ ownerId, name, inviteCode });

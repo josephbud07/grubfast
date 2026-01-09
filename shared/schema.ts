@@ -6,8 +6,10 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
+  password: text("password").notNull(), // Hashed password
   displayName: text("display_name"),
-  plan: text("plan").default("free"), // "free", "premium", "groups"
+  isPremium: boolean("is_premium").default(false), // Single $2.99 one-time premium unlock
+  premiumPurchasedAt: timestamp("premium_purchased_at"),
   swipesUsedToday: integer("swipes_used_today").default(0),
   lastSwipeReset: timestamp("last_swipe_reset").defaultNow(),
   createdAt: timestamp("created_at").defaultNow(),
@@ -88,7 +90,7 @@ export const sessions = pgTable("sessions", {
   priceRange: text("price_range").default("1,2,3"), // "1,2,3,4"
   selectedCuisines: text("selected_cuisines").array(), // ["Italian", "Mexican"]
   isActive: boolean("is_active").default(true),
-  mode: text("mode").default("food"), // "food" or "nightlife"
+  mode: text("mode").default("food"), // "food", "nightlife", or "group"
   isAgeVerified: boolean("is_age_verified").default(false),
 });
 
@@ -135,6 +137,8 @@ export const insertLikeSchema = createInsertSchema(likes).omit({ id: true });
 
 export const insertUserSchema = createInsertSchema(users).omit({ 
   id: true, 
+  isPremium: true,
+  premiumPurchasedAt: true,
   swipesUsedToday: true,
   lastSwipeReset: true,
   createdAt: true 

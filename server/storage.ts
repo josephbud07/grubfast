@@ -43,7 +43,7 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUserById(id: number): Promise<User | undefined>;
-  updateUserPlan(userId: number, plan: string): Promise<User>;
+  upgradeToPremium(userId: number): Promise<User>;
   incrementSwipeCount(userId: number): Promise<User>;
   resetSwipeCount(userId: number): Promise<User>;
   
@@ -133,9 +133,9 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async updateUserPlan(userId: number, plan: string): Promise<User> {
+  async upgradeToPremium(userId: number): Promise<User> {
     const [updated] = await db.update(users)
-      .set({ plan })
+      .set({ isPremium: true, premiumPurchasedAt: new Date() })
       .where(eq(users.id, userId))
       .returning();
     return updated;
