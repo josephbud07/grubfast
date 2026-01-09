@@ -68,11 +68,21 @@ export default function AuthLanding() {
     }
   });
 
-  const handleContinueAsGuest = () => {
-    localStorage.setItem("isGuest", "true");
-    localStorage.removeItem("userId");
-    localStorage.removeItem("userEmail");
-    localStorage.removeItem("isPremium");
+  const handleContinueAsGuest = async () => {
+    try {
+      const guestEmail = `guest_${Date.now()}@grubfast.local`;
+      const res = await apiRequest("POST", "/api/users", { 
+        email: guestEmail, 
+        displayName: "Guest" 
+      });
+      const user = await res.json();
+      localStorage.setItem("userId", String(user.id));
+      localStorage.setItem("isGuest", "true");
+      localStorage.removeItem("userEmail");
+      localStorage.setItem("isPremium", "false");
+    } catch (err) {
+      console.error("Failed to create guest user:", err);
+    }
     setLocation("/home");
   };
 

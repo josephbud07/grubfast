@@ -4,7 +4,7 @@ import { useRestaurants, useSwipeRestaurant, useSession } from "@/hooks/use-sess
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { SwipeCard } from "@/components/SwipeCard";
 import { RestaurantCard } from "@/components/RestaurantCard";
-import { Loader2, UtensilsCrossed, Crown, Heart, Users, Sparkles } from "lucide-react";
+import { Loader2, UtensilsCrossed, Crown, Heart, Users, Sparkles, Bookmark, BookmarkCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useLocation } from "wouter";
@@ -94,6 +94,17 @@ export default function Explore() {
     },
   });
 
+  const { data: userFavorites } = useQuery<any[]>({
+    queryKey: ["/api/favorites", userId],
+    queryFn: async () => {
+      if (!userId) return [];
+      const res = await fetch(`/api/favorites/${userId}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!userId,
+  });
+
   const saveFavoriteMutation = useMutation({
     mutationFn: async (restaurant: any) => {
       if (!userId) return;
@@ -109,7 +120,26 @@ export default function Explore() {
         category: session?.mode || "food"
       });
     },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/favorites", userId] });
+      toast({ title: "Saved!", description: "Restaurant added to your saved list" });
+    },
   });
+
+  const removeFavoriteMutation = useMutation({
+    mutationFn: async (restaurantId: number) => {
+      if (!userId) return;
+      return apiRequest("DELETE", `/api/favorites/${userId}/${restaurantId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/favorites", userId] });
+      toast({ title: "Removed from saved" });
+    },
+  });
+
+  const isRestaurantSaved = (restaurantId: number) => {
+    return userFavorites?.some(f => f.restaurantId === restaurantId) || false;
+  };
 
   // Group swipe mutation
   const groupSwipeMutation = useMutation({
@@ -444,6 +474,31 @@ export default function Explore() {
               <RestaurantCard restaurant={currentRestaurant} />
             </SwipeCard>
           </AnimatePresence>
+
+          {/* Save Button Overlay */}
+          {userId && currentRestaurant && (
+            <div className="absolute top-4 right-4 z-20">
+              <Button
+                size="icon"
+                variant={isRestaurantSaved(currentRestaurant.id) ? "default" : "secondary"}
+                className={`rounded-full shadow-lg ${isRestaurantSaved(currentRestaurant.id) ? "bg-primary" : "bg-white/90 hover:bg-white"}`}
+                onClick={() => {
+                  if (isRestaurantSaved(currentRestaurant.id)) {
+                    removeFavoriteMutation.mutate(currentRestaurant.id);
+                  } else {
+                    saveFavoriteMutation.mutate(currentRestaurant);
+                  }
+                }}
+                data-testid="button-save-restaurant"
+              >
+                {isRestaurantSaved(currentRestaurant.id) ? (
+                  <BookmarkCheck className="w-5 h-5 text-white" />
+                ) : (
+                  <Bookmark className="w-5 h-5 text-foreground" />
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>
