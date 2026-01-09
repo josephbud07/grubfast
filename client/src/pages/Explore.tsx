@@ -75,14 +75,8 @@ export default function Explore() {
   const handleSwipe = (direction: "left" | "right") => {
     if (!restaurants || !session) return;
     
-    // Block swiping if no userId (anonymous users must sign up first)
-    if (!userId) {
-      setLocation("/");
-      return;
-    }
-    
-    // Check swipe limit for free users
-    if (swipeStatus && !swipeStatus.canSwipe) {
+    // Check swipe limit for logged-in free users (only for right swipes)
+    if (direction === "right" && userId && swipeStatus && !swipeStatus.canSwipe) {
       return; // Already showing limit exceeded UI
     }
 
@@ -102,15 +96,14 @@ export default function Explore() {
       category: session.mode || "food"
     }, {
       onSuccess: () => {
-        // Increment swipe count AFTER successful swipe
-        if (userId) {
-          incrementSwipeMutation.mutate();
-        }
-        
         if (isLike) {
-          // Auto-save to favorites for premium users
-          if (userId && swipeStatus?.isPremium) {
-            saveFavoriteMutation.mutate(restaurant);
+          // Only count right swipes (likes) toward daily limit for logged-in users
+          if (userId) {
+            incrementSwipeMutation.mutate();
+            // Auto-save to favorites for premium users
+            if (swipeStatus?.isPremium) {
+              saveFavoriteMutation.mutate(restaurant);
+            }
           }
           setLocation("/matches");
         } else {

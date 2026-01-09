@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { setStoredSessionId } from "@/hooks/use-session";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
@@ -56,7 +57,7 @@ export default function Home() {
       return res.json();
     },
     onSuccess: (session) => {
-      localStorage.setItem("sessionId", session.sessionId);
+      setStoredSessionId(session.sessionId);
       setLocation("/cuisines");
     }
   });

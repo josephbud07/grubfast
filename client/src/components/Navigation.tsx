@@ -11,8 +11,8 @@ export function Navigation() {
     { path: "/store", icon: ShoppingBag, label: "Store" },
   ];
 
-  // Hide navigation on auth page and during cuisine/explore flow
-  if (location === "/" || location === "/cuisines" || location === "/explore") return null;
+  // Hide navigation on auth page and cuisine selection
+  if (location === "/" || location === "/cuisines") return null;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 p-4 pb-6 bg-gradient-to-t from-background via-background to-transparent pointer-events-none">
