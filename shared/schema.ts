@@ -81,6 +81,39 @@ export const decisions = pgTable("decisions", {
   decidedAt: timestamp("decided_at").defaultNow(),
 });
 
+// Friends table for social connections
+export const friends = pgTable("friends", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  friendId: integer("friend_id").notNull(),
+  status: text("status").default("pending"), // "pending", "accepted", "declined"
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Group swipes for collaborative matching
+export const groupSwipes = pgTable("group_swipes", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull(),
+  groupSessionId: integer("group_session_id").notNull(),
+  restaurantId: integer("restaurant_id").notNull(),
+  restaurantName: text("restaurant_name"),
+  restaurantData: json("restaurant_data"), // Full restaurant snapshot
+  userId: integer("user_id").notNull(),
+  liked: boolean("liked").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Group matches when all members swipe right
+export const groupMatches = pgTable("group_matches", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull(),
+  groupSessionId: integer("group_session_id").notNull(),
+  restaurantId: integer("restaurant_id").notNull(),
+  restaurantName: text("restaurant_name").notNull(),
+  restaurantData: json("restaurant_data"),
+  matchedAt: timestamp("matched_at").defaultNow(),
+});
+
 // Sessions store user preferences and state
 export const sessions = pgTable("sessions", {
   id: serial("id").primaryKey(),
@@ -164,6 +197,21 @@ export const insertVoteSchema = createInsertSchema(votes).omit({
   createdAt: true 
 });
 
+export const insertFriendSchema = createInsertSchema(friends).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export const insertGroupSwipeSchema = createInsertSchema(groupSwipes).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export const insertGroupMatchSchema = createInsertSchema(groupMatches).omit({ 
+  id: true, 
+  matchedAt: true 
+});
+
 // Types
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
@@ -183,3 +231,9 @@ export type GroupSession = typeof groupSessions.$inferSelect;
 export type Vote = typeof votes.$inferSelect;
 export type InsertVote = z.infer<typeof insertVoteSchema>;
 export type Decision = typeof decisions.$inferSelect;
+export type Friend = typeof friends.$inferSelect;
+export type InsertFriend = z.infer<typeof insertFriendSchema>;
+export type GroupSwipe = typeof groupSwipes.$inferSelect;
+export type InsertGroupSwipe = z.infer<typeof insertGroupSwipeSchema>;
+export type GroupMatch = typeof groupMatches.$inferSelect;
+export type InsertGroupMatch = z.infer<typeof insertGroupMatchSchema>;

@@ -10,6 +10,9 @@ import {
   groupSessions,
   votes,
   decisions,
+  friends,
+  groupSwipes,
+  groupMatches,
   type Session,
   type InsertSession,
   type Restaurant,
@@ -26,9 +29,15 @@ import {
   type GroupSession,
   type Vote,
   type InsertVote,
-  type Decision
+  type Decision,
+  type Friend,
+  type InsertFriend,
+  type GroupSwipe,
+  type InsertGroupSwipe,
+  type GroupMatch,
+  type InsertGroupMatch
 } from "@shared/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, or } from "drizzle-orm";
 
 export interface IStorage {
   createSession(session: InsertSession): Promise<Session>;
@@ -74,6 +83,18 @@ export interface IStorage {
   // Decision history
   createDecision(decision: Omit<Decision, 'id' | 'decidedAt'>): Promise<Decision>;
   getDecisionsByGroup(groupId: number): Promise<Decision[]>;
+  
+  // Friends operations
+  addFriend(userId: number, friendId: number): Promise<Friend>;
+  acceptFriend(userId: number, friendId: number): Promise<Friend>;
+  getFriends(userId: number): Promise<Friend[]>;
+  getPendingFriendRequests(userId: number): Promise<Friend[]>;
+  
+  // Group swipe operations
+  createGroupSwipe(swipe: InsertGroupSwipe): Promise<GroupSwipe>;
+  getGroupSwipes(groupSessionId: number, restaurantId: number): Promise<GroupSwipe[]>;
+  createGroupMatch(match: InsertGroupMatch): Promise<GroupMatch>;
+  getGroupMatches(groupSessionId: number): Promise<GroupMatch[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -272,6 +293,55 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(decisions)
       .where(eq(decisions.groupId, groupId))
       .orderBy(desc(decisions.decidedAt));
+  }
+  
+  // Friends operations
+  async addFriend(userId: number, friendId: number): Promise<Friend> {
+    const [newFriend] = await db.insert(friends).values({ userId, friendId, status: "pending" }).returning();
+    return newFriend;
+  }
+  
+  async acceptFriend(userId: number, friendId: number): Promise<Friend> {
+    const [updated] = await db.update(friends)
+      .set({ status: "accepted" })
+      .where(and(eq(friends.userId, friendId), eq(friends.friendId, userId)))
+      .returning();
+    return updated;
+  }
+  
+  async getFriends(userId: number): Promise<Friend[]> {
+    return await db.select().from(friends)
+      .where(and(
+        or(eq(friends.userId, userId), eq(friends.friendId, userId)),
+        eq(friends.status, "accepted")
+      ));
+  }
+  
+  async getPendingFriendRequests(userId: number): Promise<Friend[]> {
+    return await db.select().from(friends)
+      .where(and(eq(friends.friendId, userId), eq(friends.status, "pending")));
+  }
+  
+  // Group swipe operations
+  async createGroupSwipe(swipe: InsertGroupSwipe): Promise<GroupSwipe> {
+    const [newSwipe] = await db.insert(groupSwipes).values(swipe).returning();
+    return newSwipe;
+  }
+  
+  async getGroupSwipes(groupSessionId: number, restaurantId: number): Promise<GroupSwipe[]> {
+    return await db.select().from(groupSwipes)
+      .where(and(eq(groupSwipes.groupSessionId, groupSessionId), eq(groupSwipes.restaurantId, restaurantId)));
+  }
+  
+  async createGroupMatch(match: InsertGroupMatch): Promise<GroupMatch> {
+    const [newMatch] = await db.insert(groupMatches).values(match).returning();
+    return newMatch;
+  }
+  
+  async getGroupMatches(groupSessionId: number): Promise<GroupMatch[]> {
+    return await db.select().from(groupMatches)
+      .where(eq(groupMatches.groupSessionId, groupSessionId))
+      .orderBy(desc(groupMatches.matchedAt));
   }
 }
 
