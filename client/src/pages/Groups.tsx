@@ -149,7 +149,7 @@ export default function Groups() {
         mode: "food"
       });
       
-      await apiRequest("POST", `/api/groups/${group.id}/session`, { sessionId });
+      await apiRequest("POST", `/api/groups/${group.id}/sessions`, { sessionId });
       
       navigate("/cuisines");
     } catch (err) {
