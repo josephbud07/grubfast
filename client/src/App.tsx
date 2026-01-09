@@ -9,6 +9,7 @@ import CuisineSwipe from "@/pages/CuisineSwipe";
 import Explore from "@/pages/Explore";
 import Matches from "@/pages/Matches";
 import Store from "@/pages/Store";
+import Groups from "@/pages/Groups";
 import NotFound from "@/pages/not-found";
 import { Navigation } from "@/components/Navigation";
 
@@ -22,6 +23,7 @@ function Router() {
         <Route path="/explore" component={Explore} />
         <Route path="/matches" component={Matches} />
         <Route path="/store" component={Store} />
+        <Route path="/groups" component={Groups} />
         <Route component={NotFound} />
       </Switch>
       <Navigation />

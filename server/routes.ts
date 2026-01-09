@@ -496,6 +496,23 @@ export async function registerRoutes(
     }
   });
 
+  // Get group members
+  app.get("/api/groups/:groupId/members", async (req, res) => {
+    const groupId = parseInt(req.params.groupId);
+    const members = await storage.getGroupMembers(groupId);
+    
+    // Enrich with user info
+    const enriched = await Promise.all(members.map(async (m) => {
+      const user = await storage.getUserById(m.userId);
+      return {
+        ...m,
+        user: user ? { id: user.id, displayName: user.displayName, email: user.email } : null
+      };
+    }));
+    
+    res.json(enriched);
+  });
+
   // ============ GROUP SESSION & VOTING ROUTES ============
   
   app.post("/api/groups/:groupId/sessions", async (req, res) => {

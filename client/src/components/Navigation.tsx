@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, Heart, ShoppingBag } from "lucide-react";
+import { Home, Heart, ShoppingBag, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Navigation() {
@@ -8,6 +8,7 @@ export function Navigation() {
   const navItems = [
     { path: "/home", icon: Home, label: "Home" },
     { path: "/matches", icon: Heart, label: "Matches" },
+    { path: "/groups", icon: Users, label: "Groups" },
     { path: "/store", icon: ShoppingBag, label: "Store" },
   ];
 
