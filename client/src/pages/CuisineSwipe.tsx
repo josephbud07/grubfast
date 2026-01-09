@@ -34,7 +34,7 @@ const cuisineImages: Record<string, string> = {
 };
 
 function getCuisineImage(cuisine: string): string {
-  return cuisineImages[cuisine] || `https://source.unsplash.com/800x600/?${encodeURIComponent(cuisine.toLowerCase())},food&sig=${Date.now()}`;
+  return cuisineImages[cuisine] || `https://source.unsplash.com/800x600/?${cuisine.toLowerCase()},food,${Date.now()}`;
 }
 
 export default function CuisineSwipe() {

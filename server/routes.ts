@@ -109,8 +109,9 @@ export async function registerRoutes(
       const data = JSON.parse(content || "{\"restaurants\": []}");
       
       const results = (data.restaurants || []).map((r: any, i: number) => {
-        const cuisineQuery = mode === "nightlife" ? "bar,nightclub,nightlife" : `${r.cuisine.toLowerCase()},food,restaurant`;
+        const cuisineBase = mode === "nightlife" ? "bar,nightclub,nightlife" : `${r.cuisine.toLowerCase()},food,restaurant`;
         const uniqueId = Date.now() + i;
+        const searchQuery = `${cuisineBase},${uniqueId}`;
         return {
           id: i + 100,
           name: r.name,
@@ -118,7 +119,7 @@ export async function registerRoutes(
           rating: String(r.rating),
           priceLevel: r.priceLevel,
           address: r.address,
-          imageUrl: `https://source.unsplash.com/800x600/?${encodeURIComponent(cuisineQuery)}&sig=${uniqueId}`,
+          imageUrl: `https://source.unsplash.com/800x600/?${searchQuery}`,
           source: "AI Recommended"
         };
       });
