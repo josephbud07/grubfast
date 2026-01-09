@@ -105,15 +105,18 @@ export async function registerRoutes(
       const content = completion.choices[0].message.content;
       const data = JSON.parse(content || "{\"restaurants\": []}");
       
-      const results = (data.restaurants || []).map((r: any, i: number) => ({
-        id: i + 100,
-        name: r.name,
-        cuisine: r.cuisine,
-        rating: String(r.rating),
-        priceLevel: r.priceLevel,
-        address: r.address,
-        imageUrl: `https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&q=80` // More stable fallback URL
-      }));
+      const results = (data.restaurants || []).map((r: any, i: number) => {
+        const query = `${r.name}, ${r.cuisine}, restaurant`.replace(/\s+/g, ',');
+        return {
+          id: i + 100,
+          name: r.name,
+          cuisine: r.cuisine,
+          rating: String(r.rating),
+          priceLevel: r.priceLevel,
+          address: r.address,
+          imageUrl: `https://source.unsplash.com/800x600/?${query}`
+        };
+      });
       
       res.json(results);
     } catch (error) {

@@ -89,7 +89,7 @@ export default function CuisineSwipe() {
                 <div className="w-full h-full rounded-3xl overflow-hidden shadow-lg">
                   <CuisineCard 
                     name={nextCuisine} 
-                    imageUrl={`https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80`}
+                    imageUrl={`https://source.unsplash.com/800x600/?${nextCuisine.toLowerCase()},food`}
                   />
                 </div>
               </div>
@@ -104,7 +104,7 @@ export default function CuisineSwipe() {
               >
                 <CuisineCard 
                   name={currentCuisine} 
-                  imageUrl={`https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&q=80`}
+                  imageUrl={`https://source.unsplash.com/800x600/?${currentCuisine.toLowerCase()},food`}
                 />
               </SwipeCard>
             )}
