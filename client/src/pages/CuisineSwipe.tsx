@@ -1,16 +1,46 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { useSession, useCuisines, useUpdateSession } from "@/hooks/use-session";
 import { SwipeCard } from "@/components/SwipeCard";
 import { CuisineCard } from "@/components/CuisineCard";
 import { Button } from "@/components/ui/button";
 import { Loader2, ArrowRight } from "lucide-react";
 
+const cuisineImages: Record<string, string> = {
+  "Italian": "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=800&h=600&fit=crop",
+  "Mexican": "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=800&h=600&fit=crop",
+  "Japanese": "https://images.unsplash.com/photo-1553621042-f6e147245754?w=800&h=600&fit=crop",
+  "Chinese": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&h=600&fit=crop",
+  "Indian": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop",
+  "Thai": "https://images.unsplash.com/photo-1562565652-a0d8f0c59eb4?w=800&h=600&fit=crop",
+  "American": "https://images.unsplash.com/photo-1550547660-d9450f859349?w=800&h=600&fit=crop",
+  "French": "https://images.unsplash.com/photo-1600891964599-f61ba0e24092?w=800&h=600&fit=crop",
+  "Mediterranean": "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&h=600&fit=crop",
+  "Korean": "https://images.unsplash.com/photo-1590301157890-4810ed352733?w=800&h=600&fit=crop",
+  "Vietnamese": "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&h=600&fit=crop",
+  "Greek": "https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?w=800&h=600&fit=crop",
+  "BBQ": "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?w=800&h=600&fit=crop",
+  "Seafood": "https://images.unsplash.com/photo-1559737558-2f5a35f4523b?w=800&h=600&fit=crop",
+  "Pizza": "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=800&h=600&fit=crop",
+  "Sushi": "https://images.unsplash.com/photo-1579584425555-c3ce17fd4351?w=800&h=600&fit=crop",
+  "Cocktail Bar": "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=800&h=600&fit=crop",
+  "Pub": "https://images.unsplash.com/photo-1572116469696-31de0f17cc34?w=800&h=600&fit=crop",
+  "Nightclub": "https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?w=800&h=600&fit=crop",
+  "Rooftop": "https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=800&h=600&fit=crop",
+  "Sports Bar": "https://images.unsplash.com/photo-1574391884720-bbc3740c59d1?w=800&h=600&fit=crop",
+  "Wine Bar": "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=800&h=600&fit=crop",
+  "Live Music": "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800&h=600&fit=crop",
+};
+
+function getCuisineImage(cuisine: string): string {
+  return cuisineImages[cuisine] || `https://source.unsplash.com/800x600/?${encodeURIComponent(cuisine.toLowerCase())},food&sig=${Date.now()}`;
+}
+
 export default function CuisineSwipe() {
   const [, setLocation] = useLocation();
   const { data: session } = useSession();
-  const { data: cuisines, isLoading } = useCuisines(session?.mode);
+  const { data: cuisines, isLoading } = useCuisines(session?.mode ?? undefined);
   const { mutate: updateSession } = useUpdateSession();
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -89,7 +119,7 @@ export default function CuisineSwipe() {
                 <div className="w-full h-full rounded-3xl overflow-hidden shadow-lg">
                   <CuisineCard 
                     name={nextCuisine} 
-                    imageUrl={`https://source.unsplash.com/800x600/?${nextCuisine.toLowerCase()},food`}
+                    imageUrl={getCuisineImage(nextCuisine)}
                   />
                 </div>
               </div>
@@ -104,7 +134,7 @@ export default function CuisineSwipe() {
               >
                 <CuisineCard 
                   name={currentCuisine} 
-                  imageUrl={`https://source.unsplash.com/800x600/?${currentCuisine.toLowerCase()},food`}
+                  imageUrl={getCuisineImage(currentCuisine)}
                 />
               </SwipeCard>
             )}

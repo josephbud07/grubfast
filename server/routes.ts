@@ -74,13 +74,15 @@ export async function registerRoutes(
       // Mock Data
       if (mode === "nightlife") {
         return res.json([
-          { id: 3, name: "Neon Lounge", cuisine: "Cocktail Bar", rating: "4.7", priceLevel: "$$$", address: "789 Neon Way", imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b" },
-          { id: 4, name: "The Pub", cuisine: "Pub", rating: "4.2", priceLevel: "$$", address: "321 Oak St", imageUrl: "https://images.unsplash.com/photo-1572116469696-31de0f17cc34" },
+          { id: 3, name: "Neon Lounge", cuisine: "Cocktail Bar", rating: "4.7", priceLevel: "$$$", address: "789 Neon Way", imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=800&h=600&fit=crop", source: "Demo" },
+          { id: 4, name: "The Pub", cuisine: "Pub", rating: "4.2", priceLevel: "$$", address: "321 Oak St", imageUrl: "https://images.unsplash.com/photo-1572116469696-31de0f17cc34?w=800&h=600&fit=crop", source: "Demo" },
+          { id: 5, name: "Sky Rooftop Bar", cuisine: "Rooftop", rating: "4.8", priceLevel: "$$$", address: "100 High St", imageUrl: "https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=800&h=600&fit=crop", source: "Demo" },
         ]);
       }
       return res.json([
-        { id: 1, name: "Mock Pizza", cuisine: "Italian", rating: "4.5", priceLevel: "$$", address: "123 Main St", imageUrl: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002" },
-        { id: 2, name: "Mock Tacos", cuisine: "Mexican", rating: "4.8", priceLevel: "$", address: "456 Side St", imageUrl: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47" },
+        { id: 1, name: "Giovanni's Trattoria", cuisine: "Italian", rating: "4.5", priceLevel: "$$", address: "123 Main St", imageUrl: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=800&h=600&fit=crop", source: "Demo" },
+        { id: 2, name: "El Mariachi", cuisine: "Mexican", rating: "4.8", priceLevel: "$", address: "456 Side St", imageUrl: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=800&h=600&fit=crop", source: "Demo" },
+        { id: 6, name: "Tokyo Garden", cuisine: "Japanese", rating: "4.6", priceLevel: "$$$", address: "789 Sakura Ave", imageUrl: "https://images.unsplash.com/photo-1553621042-f6e147245754?w=800&h=600&fit=crop", source: "Demo" },
       ]);
     }
 
@@ -107,7 +109,8 @@ export async function registerRoutes(
       const data = JSON.parse(content || "{\"restaurants\": []}");
       
       const results = (data.restaurants || []).map((r: any, i: number) => {
-        const query = `${r.name}, ${r.cuisine}, restaurant`.replace(/\s+/g, ',');
+        const cuisineQuery = mode === "nightlife" ? "bar,nightclub,nightlife" : `${r.cuisine.toLowerCase()},food,restaurant`;
+        const uniqueId = Date.now() + i;
         return {
           id: i + 100,
           name: r.name,
@@ -115,7 +118,8 @@ export async function registerRoutes(
           rating: String(r.rating),
           priceLevel: r.priceLevel,
           address: r.address,
-          imageUrl: `https://source.unsplash.com/800x600/?${query}`
+          imageUrl: `https://source.unsplash.com/800x600/?${encodeURIComponent(cuisineQuery)}&sig=${uniqueId}`,
+          source: "AI Recommended"
         };
       });
       
@@ -123,7 +127,7 @@ export async function registerRoutes(
     } catch (error) {
       console.error("OpenAI Error:", error);
       res.json([
-        { id: 1, name: "Fallback Spot", cuisine: mode === "nightlife" ? "Bar" : "American", rating: "4.0", priceLevel: "$$", address: "Downtown", imageUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4" }
+        { id: 1, name: "Fallback Spot", cuisine: mode === "nightlife" ? "Bar" : "American", rating: "4.0", priceLevel: "$$", address: "Downtown", imageUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&h=600&fit=crop", source: "Fallback" }
       ]);
     }
   });
@@ -251,14 +255,15 @@ export async function registerRoutes(
     }
     
     const FREE_SWIPE_LIMIT = 5;
-    const swipesRemaining = Math.max(0, FREE_SWIPE_LIMIT - swipesUsedToday);
+    const isPremium = user.isPremium || false;
+    const swipesRemaining = isPremium ? 999 : Math.max(0, FREE_SWIPE_LIMIT - swipesUsedToday);
     
     res.json({
-      isPremium: user.isPremium || false,
+      isPremium,
       swipesUsedToday,
       swipesRemaining,
-      canSwipe: swipesRemaining > 0,
-      nextResetHours: Math.max(0, 24 - hoursSinceReset)
+      canSwipe: isPremium || swipesRemaining > 0,
+      nextResetHours: isPremium ? 0 : Math.max(0, 24 - hoursSinceReset)
     });
   });
 

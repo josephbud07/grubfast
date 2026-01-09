@@ -160,10 +160,13 @@ export default function Explore() {
           <Crown className="w-16 h-16 text-primary mx-auto mb-4" />
           <h2 className="text-2xl font-display font-bold mb-2">Daily Limit Reached</h2>
           <p className="text-muted-foreground mb-2">
-            You've used all {swipeStatus.swipesUsedToday} swipes for today.
+            You've used all 5 swipes for today.
+          </p>
+          <p className="text-sm text-muted-foreground mb-2">
+            Swipes reset in {Math.ceil(swipeStatus.nextResetHours)} hours.
           </p>
           <p className="text-sm text-muted-foreground mb-6">
-            Upgrade to Premium for unlimited swipes and smart recommendations!
+            Or upgrade to Premium for unlimited swipes!
           </p>
           <div className="space-y-3">
             <Button 
