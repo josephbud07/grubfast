@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRestaurants, useSwipeRestaurant, useSession } from "@/hooks/use-session";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -22,28 +22,43 @@ export default function Explore() {
   const { data: restaurants, isLoading, isError } = useRestaurants();
   const { mutate: swipeRestaurant } = useSwipeRestaurant();
   const [, setLocation] = useLocation();
-  const userId = localStorage.getItem("userId");
+  const [userId, setUserId] = useState<string | null>(null);
+
+  // Read userId from localStorage after mount
+  useEffect(() => {
+    setUserId(localStorage.getItem("userId"));
+  }, []);
 
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const { data: swipeStatus, refetch: refetchSwipeStatus } = useQuery<SwipeStatus>({
     queryKey: ["/api/users", userId, "swipe-status"],
+    queryFn: async () => {
+      if (!userId) return null;
+      const res = await fetch(`/api/users/${userId}/swipe-status`);
+      if (!res.ok) throw new Error("Failed to fetch swipe status");
+      return res.json();
+    },
     enabled: !!userId,
   });
 
   const incrementSwipeMutation = useMutation({
     mutationFn: async () => {
+      if (!userId) return;
       return apiRequest("POST", `/api/users/${userId}/swipe`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/users", userId, "swipe-status"] });
+      if (userId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/users", userId, "swipe-status"] });
+      }
     },
   });
 
   const saveFavoriteMutation = useMutation({
     mutationFn: async (restaurant: any) => {
+      if (!userId) return;
       return apiRequest("POST", "/api/favorites", {
-        userId: parseInt(userId!),
+        userId: parseInt(userId),
         restaurantId: restaurant.id,
         name: restaurant.name,
         cuisine: restaurant.cuisine,
@@ -56,22 +71,22 @@ export default function Explore() {
     },
   });
 
-  const handleSwipe = async (direction: "left" | "right") => {
+  const handleSwipe = (direction: "left" | "right") => {
     if (!restaurants || !session) return;
     
+    // Block swiping if no userId (anonymous users must sign up first)
+    if (!userId) {
+      setLocation("/");
+      return;
+    }
+    
     // Check swipe limit for free users
-    if (userId && swipeStatus && !swipeStatus.canSwipe) {
+    if (swipeStatus && !swipeStatus.canSwipe) {
       return; // Already showing limit exceeded UI
     }
 
     const restaurant = restaurants[currentIndex];
     const isLike = direction === "right";
-
-    // Increment swipe count for tracked users
-    if (userId) {
-      await incrementSwipeMutation.mutateAsync();
-      refetchSwipeStatus();
-    }
 
     swipeRestaurant({
       sessionId: session.sessionId,
@@ -86,9 +101,14 @@ export default function Explore() {
       category: session.mode || "food"
     }, {
       onSuccess: () => {
+        // Increment swipe count AFTER successful swipe
+        if (userId) {
+          incrementSwipeMutation.mutate();
+        }
+        
         if (isLike) {
           // Auto-save to favorites for premium users
-          if (swipeStatus?.plan === "premium" || swipeStatus?.plan === "groups") {
+          if (userId && swipeStatus && (swipeStatus.plan === "premium" || swipeStatus.plan === "groups")) {
             saveFavoriteMutation.mutate(restaurant);
           }
           setLocation("/matches");
