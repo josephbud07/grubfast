@@ -87,7 +87,10 @@ export default function CuisineSwipe() {
                 className="absolute inset-0 scale-95 opacity-50 pointer-events-none translate-y-4"
               >
                 <div className="w-full h-full rounded-3xl overflow-hidden shadow-lg">
-                  <CuisineCard name={nextCuisine} />
+                  <CuisineCard 
+                    name={nextCuisine} 
+                    imageUrl={`https://source.unsplash.com/800x600/?${nextCuisine.toLowerCase()},food`}
+                  />
                 </div>
               </div>
             )}
@@ -99,7 +102,10 @@ export default function CuisineSwipe() {
                 onSwipeLeft={() => handleSwipe("left")}
                 onSwipeRight={() => handleSwipe("right")}
               >
-                <CuisineCard name={currentCuisine} />
+                <CuisineCard 
+                  name={currentCuisine} 
+                  imageUrl={`https://source.unsplash.com/800x600/?${currentCuisine.toLowerCase()},food`}
+                />
               </SwipeCard>
             )}
           </AnimatePresence>
