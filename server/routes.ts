@@ -12,6 +12,107 @@ const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL 
 });
 
+// Curated cuisine images - direct Unsplash URLs that always work
+const cuisineImages: Record<string, string[]> = {
+  "italian": [
+    "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1555992336-03a23c7b20ee?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1579684947550-22e945225d9a?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=800&h=600&fit=crop",
+  ],
+  "mexican": [
+    "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1552332386-f8dd00dc2f85?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1599974579688-8dbdd335c77f?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1613514785940-daed07799d9b?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=800&h=600&fit=crop",
+  ],
+  "japanese": [
+    "https://images.unsplash.com/photo-1553621042-f6e147245754?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1579584425555-c3ce17fd4351?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1580822184713-fc5400e7fe10?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1617196034796-73dfa7b1fd56?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1611143669185-af224c5e3252?w=800&h=600&fit=crop",
+  ],
+  "chinese": [
+    "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1585032226651-759b368d7246?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1525755662778-989d0524087e?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&h=600&fit=crop",
+  ],
+  "indian": [
+    "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1596797038530-2c107229654b?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1606491956689-2ea866880c84?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?w=800&h=600&fit=crop",
+  ],
+  "thai": [
+    "https://images.unsplash.com/photo-1562565652-a0d8f0c59eb4?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1559314809-0d155014e29e?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1569562211093-4ed0d0758f12?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1607330289024-1535c6b4e1c1?w=800&h=600&fit=crop",
+  ],
+  "american": [
+    "https://images.unsplash.com/photo-1550547660-d9450f859349?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1551782450-a2132b4ba21d?w=800&h=600&fit=crop",
+  ],
+  "french": [
+    "https://images.unsplash.com/photo-1600891964599-f61ba0e24092?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1555126634-323283e090fa?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1559847844-5315695dadae?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1587314168485-3236d6710814?w=800&h=600&fit=crop",
+  ],
+  "mediterranean": [
+    "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1559847844-5315695dadae?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1529042410759-befb1204b468?w=800&h=600&fit=crop",
+  ],
+  "korean": [
+    "https://images.unsplash.com/photo-1590301157890-4810ed352733?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1583224944335-af4854d0a481?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1498654896293-37aacf113fd9?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1635363638580-c2809d049eee?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1632709810780-b5a4343cebec?w=800&h=600&fit=crop",
+  ],
+  "vietnamese": [
+    "https://images.unsplash.com/photo-1582878826629-29b7ad1cdc43?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1503764654157-72d979d9af2f?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1576577445504-6af96477db52?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1555126634-323283e090fa?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1569058242567-93de6f36f8e6?w=800&h=600&fit=crop",
+  ],
+  "nightlife": [
+    "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1572116469696-31de0f17cc34?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1566417713940-fe7c737a9ef2?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1470337458703-46ad1756a187?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=800&h=600&fit=crop",
+  ],
+  "default": [
+    "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1466978913421-dad2ebd01d17?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1552566626-52f8b828add9?w=800&h=600&fit=crop",
+    "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&h=600&fit=crop",
+  ],
+};
+
+function getRestaurantImage(cuisine: string, index: number, isNightlife: boolean): string {
+  const key = isNightlife ? "nightlife" : cuisine.toLowerCase();
+  const images = cuisineImages[key] || cuisineImages["default"];
+  return images[index % images.length];
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -109,9 +210,6 @@ export async function registerRoutes(
       const data = JSON.parse(content || "{\"restaurants\": []}");
       
       const results = (data.restaurants || []).map((r: any, i: number) => {
-        const cuisineBase = mode === "nightlife" ? "bar,nightclub,nightlife" : `${r.cuisine.toLowerCase()},food,restaurant`;
-        const uniqueId = Date.now() + i;
-        const searchQuery = `${cuisineBase},${uniqueId}`;
         return {
           id: i + 100,
           name: r.name,
@@ -119,7 +217,7 @@ export async function registerRoutes(
           rating: String(r.rating),
           priceLevel: r.priceLevel,
           address: r.address,
-          imageUrl: `https://source.unsplash.com/800x600/?${searchQuery}`,
+          imageUrl: getRestaurantImage(r.cuisine, i, mode === "nightlife"),
           source: "AI Recommended"
         };
       });
