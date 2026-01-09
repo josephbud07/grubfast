@@ -6,10 +6,12 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { Loader2, MapPin, DollarSign, Utensils } from "lucide-react";
+import { Loader2, MapPin, DollarSign, Utensils, Mail } from "lucide-react";
 import { motion } from "framer-motion";
+import { apiRequest } from "@/lib/queryClient";
 
 const formSchema = z.object({
+  email: z.string().email("Please enter a valid email"),
   location: z.string().min(2, "Please enter a valid location"),
   radius: z.array(z.number()).min(1),
   priceRange: z.array(z.string()).min(1, "Select at least one price range"),
@@ -23,6 +25,7 @@ export default function Landing() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      email: localStorage.getItem("userEmail") || "",
       location: "",
       radius: [5],
       priceRange: ["2", "3"],
@@ -31,10 +34,22 @@ export default function Landing() {
     },
   });
 
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+  const onSubmit = async (values: z.infer<typeof formSchema>) => {
     if (values.mode === "nightlife" && !values.isAgeVerified) {
       form.setError("isAgeVerified", { message: "You must be 21+ to enter nightlife mode" });
       return;
+    }
+
+    try {
+      const userRes = await apiRequest("POST", "/api/users", { 
+        email: values.email, 
+        displayName: values.email.split("@")[0] 
+      });
+      const user = await userRes.json();
+      localStorage.setItem("userId", String(user.id));
+      localStorage.setItem("userEmail", values.email);
+    } catch (err) {
+      console.error("Failed to create/get user:", err);
     }
 
     const sessionId = crypto.randomUUID();
@@ -143,6 +158,29 @@ export default function Landing() {
                   )}
                 />
               )}
+
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="flex items-center gap-2 text-base font-semibold">
+                      <Mail size={18} className="text-primary" />
+                      Your Email
+                    </FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="email"
+                        placeholder="you@example.com" 
+                        className="h-12 rounded-xl border-2 focus-visible:ring-primary/20 text-lg"
+                        data-testid="input-email"
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <FormField
                 control={form.control}

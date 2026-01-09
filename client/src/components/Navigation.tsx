@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Utensils, Heart, Home } from "lucide-react";
+import { Utensils, Heart, Home, Users, Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Navigation() {
@@ -9,6 +9,8 @@ export function Navigation() {
     { path: "/cuisines", icon: Utensils, label: "Cuisines" },
     { path: "/explore", icon: Home, label: "Discover" },
     { path: "/matches", icon: Heart, label: "Matches" },
+    { path: "/groups", icon: Users, label: "Groups" },
+    { path: "/subscription", icon: Crown, label: "Plans" },
   ];
 
   if (location === "/") return null;

@@ -1,6 +1,83 @@
-import { pgTable, text, serial, integer, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+// Users table for authentication and subscription tracking
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  displayName: text("display_name"),
+  plan: text("plan").default("free"), // "free", "premium", "groups"
+  swipesUsedToday: integer("swipes_used_today").default(0),
+  lastSwipeReset: timestamp("last_swipe_reset").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Favorites for premium users
+export const favorites = pgTable("favorites", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  restaurantId: integer("restaurant_id").notNull(),
+  name: text("name").notNull(),
+  cuisine: text("cuisine"),
+  address: text("address"),
+  rating: text("rating"),
+  priceLevel: text("price_level"),
+  imageUrl: text("image_url"),
+  category: text("category").default("food"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Groups for collaborative decision making
+export const groups = pgTable("groups", {
+  id: serial("id").primaryKey(),
+  ownerId: integer("owner_id").notNull(),
+  name: text("name").notNull(),
+  inviteCode: text("invite_code").notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Group members
+export const groupMembers = pgTable("group_members", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull(),
+  userId: integer("user_id").notNull(),
+  role: text("role").default("member"), // "owner", "member"
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+// Group voting sessions
+export const groupSessions = pgTable("group_sessions", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull(),
+  sessionId: text("session_id").notNull(), // Links to sessions table
+  status: text("status").default("active"), // "active", "voting", "decided", "closed"
+  winningRestaurantId: integer("winning_restaurant_id"),
+  startedAt: timestamp("started_at").defaultNow(),
+  closedAt: timestamp("closed_at"),
+});
+
+// Votes for group sessions
+export const votes = pgTable("votes", {
+  id: serial("id").primaryKey(),
+  groupSessionId: integer("group_session_id").notNull(),
+  restaurantId: integer("restaurant_id").notNull(),
+  userId: integer("user_id").notNull(),
+  voteType: text("vote_type").notNull(), // "like", "dislike", "super_like"
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Decision history for groups
+export const decisions = pgTable("decisions", {
+  id: serial("id").primaryKey(),
+  groupSessionId: integer("group_session_id").notNull(),
+  groupId: integer("group_id").notNull(),
+  winningRestaurantName: text("winning_restaurant_name").notNull(),
+  winningRestaurantData: json("winning_restaurant_data"), // Full restaurant snapshot
+  participantCount: integer("participant_count"),
+  totalVotes: integer("total_votes"),
+  decidedAt: timestamp("decided_at").defaultNow(),
+});
 
 // Sessions store user preferences and state
 export const sessions = pgTable("sessions", {
@@ -56,9 +133,49 @@ export const updateSessionSchema = createInsertSchema(sessions).pick({
 
 export const insertLikeSchema = createInsertSchema(likes).omit({ id: true });
 
+export const insertUserSchema = createInsertSchema(users).omit({ 
+  id: true, 
+  swipesUsedToday: true,
+  lastSwipeReset: true,
+  createdAt: true 
+});
+
+export const insertFavoriteSchema = createInsertSchema(favorites).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export const insertGroupSchema = createInsertSchema(groups).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+export const insertGroupMemberSchema = createInsertSchema(groupMembers).omit({ 
+  id: true, 
+  joinedAt: true 
+});
+
+export const insertVoteSchema = createInsertSchema(votes).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
 // Types
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
 export type Restaurant = typeof restaurants.$inferSelect;
 export type Like = typeof likes.$inferSelect;
 export type InsertLike = z.infer<typeof insertLikeSchema>;
+
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Favorite = typeof favorites.$inferSelect;
+export type InsertFavorite = z.infer<typeof insertFavoriteSchema>;
+export type Group = typeof groups.$inferSelect;
+export type InsertGroup = z.infer<typeof insertGroupSchema>;
+export type GroupMember = typeof groupMembers.$inferSelect;
+export type InsertGroupMember = z.infer<typeof insertGroupMemberSchema>;
+export type GroupSession = typeof groupSessions.$inferSelect;
+export type Vote = typeof votes.$inferSelect;
+export type InsertVote = z.infer<typeof insertVoteSchema>;
+export type Decision = typeof decisions.$inferSelect;

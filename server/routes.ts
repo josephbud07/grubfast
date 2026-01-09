@@ -146,5 +146,296 @@ export async function registerRoutes(
     res.json(matches.filter(m => m.liked));
   });
 
+  // ============ USER ROUTES ============
+  
+  // Create or get user (simple auth stub)
+  app.post("/api/users", async (req, res) => {
+    try {
+      const { email, displayName } = req.body;
+      if (!email) return res.status(400).json({ message: "Email required" });
+      
+      let user = await storage.getUserByEmail(email);
+      if (!user) {
+        user = await storage.createUser({ email, displayName });
+      }
+      res.status(201).json(user);
+    } catch (err) {
+      console.error("User creation error:", err);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  app.get("/api/users/:userId", async (req, res) => {
+    const userId = parseInt(req.params.userId);
+    const user = await storage.getUserById(userId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json(user);
+  });
+
+  // Get subscription plans
+  app.get("/api/subscriptions/plans", (req, res) => {
+    res.json([
+      {
+        code: "free",
+        name: "Free",
+        price: 0,
+        benefits: ["5 swipes per day", "Basic recommendations", "View matches"]
+      },
+      {
+        code: "premium",
+        name: "Premium",
+        price: 9.99,
+        benefits: ["Unlimited swipes", "Smart AI recommendations", "Save favorites", "Priority support"]
+      },
+      {
+        code: "groups",
+        name: "Groups",
+        price: 14.99,
+        benefits: ["Everything in Premium", "Create voting groups", "Invite friends", "Decision history", "Group analytics"]
+      }
+    ]);
+  });
+
+  // Update user subscription
+  app.post("/api/subscriptions/upgrade", async (req, res) => {
+    try {
+      const { userId, plan } = req.body;
+      if (!userId || !plan) return res.status(400).json({ message: "userId and plan required" });
+      
+      const user = await storage.updateUserPlan(userId, plan);
+      res.json(user);
+    } catch (err) {
+      console.error("Upgrade error:", err);
+      res.status(500).json({ message: "Failed to upgrade plan" });
+    }
+  });
+
+  // Check swipe limit
+  app.get("/api/users/:userId/swipe-status", async (req, res) => {
+    const userId = parseInt(req.params.userId);
+    const user = await storage.getUserById(userId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    
+    const FREE_SWIPE_LIMIT = 5;
+    const isPremium = user.plan === "premium" || user.plan === "groups";
+    const swipesRemaining = isPremium ? Infinity : Math.max(0, FREE_SWIPE_LIMIT - (user.swipesUsedToday || 0));
+    
+    res.json({
+      plan: user.plan,
+      swipesUsedToday: user.swipesUsedToday || 0,
+      swipesRemaining,
+      canSwipe: isPremium || swipesRemaining > 0
+    });
+  });
+
+  // Increment swipe count
+  app.post("/api/users/:userId/swipe", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const user = await storage.incrementSwipeCount(userId);
+      res.json(user);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to record swipe" });
+    }
+  });
+
+  // ============ FAVORITES ROUTES ============
+  
+  app.get("/api/favorites/:userId", async (req, res) => {
+    const userId = parseInt(req.params.userId);
+    const user = await storage.getUserById(userId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    if (user.plan === "free") return res.status(403).json({ message: "Premium feature" });
+    
+    const favorites = await storage.getFavoritesByUser(userId);
+    res.json(favorites);
+  });
+
+  app.post("/api/favorites", async (req, res) => {
+    try {
+      const { userId, restaurantId, name, cuisine, address, rating, priceLevel, imageUrl, category } = req.body;
+      const user = await storage.getUserById(userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      if (user.plan === "free") return res.status(403).json({ message: "Premium feature" });
+      
+      const favorite = await storage.createFavorite({
+        userId, restaurantId, name, cuisine, address, rating, priceLevel, imageUrl, category
+      });
+      res.status(201).json(favorite);
+    } catch (err) {
+      console.error("Favorite creation error:", err);
+      res.status(500).json({ message: "Failed to save favorite" });
+    }
+  });
+
+  app.delete("/api/favorites/:userId/:restaurantId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const restaurantId = parseInt(req.params.restaurantId);
+      await storage.deleteFavorite(userId, restaurantId);
+      res.json({ message: "Favorite removed" });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to remove favorite" });
+    }
+  });
+
+  // ============ GROUP ROUTES ============
+  
+  // Generate invite code
+  const generateInviteCode = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let i = 0; i < 6; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return code;
+  };
+
+  app.post("/api/groups", async (req, res) => {
+    try {
+      const { ownerId, name } = req.body;
+      if (!ownerId || !name) return res.status(400).json({ message: "ownerId and name required" });
+      
+      const user = await storage.getUserById(ownerId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      if (user.plan !== "groups") return res.status(403).json({ message: "Groups plan required" });
+      
+      const inviteCode = generateInviteCode();
+      const group = await storage.createGroup({ ownerId, name, inviteCode });
+      
+      // Add owner as a member
+      await storage.addGroupMember({ groupId: group.id, userId: ownerId, role: "owner" });
+      
+      res.status(201).json(group);
+    } catch (err) {
+      console.error("Group creation error:", err);
+      res.status(500).json({ message: "Failed to create group" });
+    }
+  });
+
+  app.get("/api/groups/user/:userId", async (req, res) => {
+    const userId = parseInt(req.params.userId);
+    const groups = await storage.getGroupsByUser(userId);
+    res.json(groups);
+  });
+
+  app.get("/api/groups/:groupId", async (req, res) => {
+    const groupId = parseInt(req.params.groupId);
+    const group = await storage.getGroupById(groupId);
+    if (!group) return res.status(404).json({ message: "Group not found" });
+    
+    const members = await storage.getGroupMembers(groupId);
+    res.json({ ...group, members });
+  });
+
+  app.post("/api/groups/join", async (req, res) => {
+    try {
+      const { userId, inviteCode } = req.body;
+      if (!userId || !inviteCode) return res.status(400).json({ message: "userId and inviteCode required" });
+      
+      const group = await storage.getGroupByInviteCode(inviteCode.toUpperCase());
+      if (!group) return res.status(404).json({ message: "Invalid invite code" });
+      
+      // Check if already a member
+      const members = await storage.getGroupMembers(group.id);
+      if (members.some(m => m.userId === userId)) {
+        return res.json({ message: "Already a member", group });
+      }
+      
+      await storage.addGroupMember({ groupId: group.id, userId, role: "member" });
+      res.json({ message: "Joined group", group });
+    } catch (err) {
+      console.error("Group join error:", err);
+      res.status(500).json({ message: "Failed to join group" });
+    }
+  });
+
+  // ============ GROUP SESSION & VOTING ROUTES ============
+  
+  app.post("/api/groups/:groupId/sessions", async (req, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const { sessionId } = req.body;
+      
+      const groupSession = await storage.createGroupSession(groupId, sessionId);
+      res.status(201).json(groupSession);
+    } catch (err) {
+      console.error("Group session error:", err);
+      res.status(500).json({ message: "Failed to create group session" });
+    }
+  });
+
+  app.get("/api/groups/:groupId/sessions/active", async (req, res) => {
+    const groupId = parseInt(req.params.groupId);
+    const session = await storage.getActiveGroupSession(groupId);
+    res.json(session || null);
+  });
+
+  app.post("/api/groups/sessions/:sessionId/vote", async (req, res) => {
+    try {
+      const groupSessionId = parseInt(req.params.sessionId);
+      const { restaurantId, userId, voteType } = req.body;
+      
+      const vote = await storage.createVote({ groupSessionId, restaurantId, userId, voteType });
+      res.status(201).json(vote);
+    } catch (err) {
+      console.error("Vote error:", err);
+      res.status(500).json({ message: "Failed to record vote" });
+    }
+  });
+
+  app.get("/api/groups/sessions/:sessionId/votes", async (req, res) => {
+    const groupSessionId = parseInt(req.params.sessionId);
+    const votes = await storage.getVotesBySession(groupSessionId);
+    
+    // Aggregate votes by restaurant
+    const voteCounts: Record<number, { likes: number; dislikes: number }> = {};
+    votes.forEach(v => {
+      if (!voteCounts[v.restaurantId]) {
+        voteCounts[v.restaurantId] = { likes: 0, dislikes: 0 };
+      }
+      if (v.voteType === "like" || v.voteType === "super_like") {
+        voteCounts[v.restaurantId].likes++;
+      } else {
+        voteCounts[v.restaurantId].dislikes++;
+      }
+    });
+    
+    res.json({ votes, aggregated: voteCounts });
+  });
+
+  app.post("/api/groups/sessions/:sessionId/decide", async (req, res) => {
+    try {
+      const groupSessionId = parseInt(req.params.sessionId);
+      const { groupId, winningRestaurantId, winningRestaurantData, participantCount, totalVotes } = req.body;
+      
+      // Update session status
+      await storage.updateGroupSessionStatus(groupSessionId, "decided", winningRestaurantId);
+      
+      // Create decision record
+      const decision = await storage.createDecision({
+        groupSessionId,
+        groupId,
+        winningRestaurantName: winningRestaurantData.name,
+        winningRestaurantData,
+        participantCount,
+        totalVotes
+      });
+      
+      res.status(201).json(decision);
+    } catch (err) {
+      console.error("Decision error:", err);
+      res.status(500).json({ message: "Failed to record decision" });
+    }
+  });
+
+  // ============ DECISION HISTORY ============
+  
+  app.get("/api/groups/:groupId/history", async (req, res) => {
+    const groupId = parseInt(req.params.groupId);
+    const decisions = await storage.getDecisionsByGroup(groupId);
+    res.json(decisions);
+  });
+
   return httpServer;
 }

@@ -1,25 +1,77 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useRestaurants, useSwipeRestaurant, useSession } from "@/hooks/use-session";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { SwipeCard } from "@/components/SwipeCard";
 import { RestaurantCard } from "@/components/RestaurantCard";
-import { Loader2, UtensilsCrossed } from "lucide-react";
+import { Loader2, UtensilsCrossed, Crown, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { useLocation } from "wouter";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+
+interface SwipeStatus {
+  plan: string;
+  swipesUsedToday: number;
+  swipesRemaining: number;
+  canSwipe: boolean;
+}
 
 export default function Explore() {
   const { data: session } = useSession();
   const { data: restaurants, isLoading, isError } = useRestaurants();
   const { mutate: swipeRestaurant } = useSwipeRestaurant();
   const [, setLocation] = useLocation();
+  const userId = localStorage.getItem("userId");
 
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  const handleSwipe = (direction: "left" | "right") => {
+  const { data: swipeStatus, refetch: refetchSwipeStatus } = useQuery<SwipeStatus>({
+    queryKey: ["/api/users", userId, "swipe-status"],
+    enabled: !!userId,
+  });
+
+  const incrementSwipeMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/users/${userId}/swipe`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users", userId, "swipe-status"] });
+    },
+  });
+
+  const saveFavoriteMutation = useMutation({
+    mutationFn: async (restaurant: any) => {
+      return apiRequest("POST", "/api/favorites", {
+        userId: parseInt(userId!),
+        restaurantId: restaurant.id,
+        name: restaurant.name,
+        cuisine: restaurant.cuisine,
+        address: restaurant.address,
+        rating: restaurant.rating,
+        priceLevel: restaurant.priceLevel,
+        imageUrl: restaurant.imageUrl,
+        category: session?.mode || "food"
+      });
+    },
+  });
+
+  const handleSwipe = async (direction: "left" | "right") => {
     if (!restaurants || !session) return;
     
+    // Check swipe limit for free users
+    if (userId && swipeStatus && !swipeStatus.canSwipe) {
+      return; // Already showing limit exceeded UI
+    }
+
     const restaurant = restaurants[currentIndex];
     const isLike = direction === "right";
+
+    // Increment swipe count for tracked users
+    if (userId) {
+      await incrementSwipeMutation.mutateAsync();
+      refetchSwipeStatus();
+    }
 
     swipeRestaurant({
       sessionId: session.sessionId,
@@ -35,6 +87,10 @@ export default function Explore() {
     }, {
       onSuccess: () => {
         if (isLike) {
+          // Auto-save to favorites for premium users
+          if (swipeStatus?.plan === "premium" || swipeStatus?.plan === "groups") {
+            saveFavoriteMutation.mutate(restaurant);
+          }
           setLocation("/matches");
         } else {
           setCurrentIndex(prev => prev + 1);
@@ -75,6 +131,40 @@ export default function Explore() {
     );
   }
 
+  // Show swipe limit exceeded for free users
+  if (userId && swipeStatus && !swipeStatus.canSwipe) {
+    return (
+      <div className="h-screen w-full flex flex-col items-center justify-center bg-background p-6 text-center">
+        <Card className="p-8 max-w-md">
+          <Crown className="w-16 h-16 text-primary mx-auto mb-4" />
+          <h2 className="text-2xl font-display font-bold mb-2">Daily Limit Reached</h2>
+          <p className="text-muted-foreground mb-2">
+            You've used all {swipeStatus.swipesUsedToday} swipes for today.
+          </p>
+          <p className="text-sm text-muted-foreground mb-6">
+            Upgrade to Premium for unlimited swipes and smart recommendations!
+          </p>
+          <div className="space-y-3">
+            <Button 
+              onClick={() => setLocation("/subscription")} 
+              className="w-full"
+              data-testid="button-upgrade-swipes"
+            >
+              <Crown className="w-4 h-4 mr-2" /> Upgrade to Premium
+            </Button>
+            <Button 
+              onClick={() => setLocation("/matches")} 
+              variant="outline"
+              className="w-full"
+            >
+              <Heart className="w-4 h-4 mr-2" /> View Your Matches
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   const currentRestaurant = restaurants[currentIndex];
   const nextRestaurant = currentIndex + 1 < restaurants.length ? restaurants[currentIndex + 1] : null;
 
@@ -100,8 +190,18 @@ export default function Explore() {
   return (
     <div className="h-screen w-full bg-background overflow-hidden flex flex-col items-center">
       <div className="w-full max-w-md flex-1 flex flex-col p-4 pb-24 relative">
-        <header className="mb-4 pt-2 px-2">
+        <header className="mb-4 pt-2 px-2 flex items-center justify-between">
           <h1 className="text-2xl font-display font-bold text-foreground">Discover</h1>
+          {userId && swipeStatus && swipeStatus.plan === "free" && (
+            <div className="text-sm text-muted-foreground bg-muted px-3 py-1 rounded-full">
+              {swipeStatus.swipesRemaining} swipes left
+            </div>
+          )}
+          {swipeStatus && (swipeStatus.plan === "premium" || swipeStatus.plan === "groups") && (
+            <div className="text-sm text-primary bg-primary/10 px-3 py-1 rounded-full flex items-center gap-1">
+              <Crown className="w-3 h-3" /> Premium
+            </div>
+          )}
         </header>
 
         <div className="flex-1 relative w-full h-full">
