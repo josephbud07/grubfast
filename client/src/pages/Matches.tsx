@@ -8,12 +8,14 @@ import { Like } from "@shared/schema";
 
 export default function Matches() {
   const [, setLocation] = useLocation();
-  const { data: matches, isLoading } = useMatches();
-  const { data: session } = useSession();
+  const { data: matches, isLoading: matchesLoading } = useMatches();
+  const { data: session, isLoading: sessionLoading } = useSession();
   
   const foodMatches = (matches as Like[])?.filter(m => m.category === "food") || [];
   const nightlifeMatches = (matches as Like[])?.filter(m => m.category === "nightlife") || [];
 
+  const isLoading = matchesLoading || sessionLoading;
+  
   if (isLoading) {
     return (
       <div className="h-screen w-full flex items-center justify-center bg-background">

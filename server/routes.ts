@@ -267,12 +267,20 @@ export async function registerRoutes(
     });
   });
 
-  // Increment swipe count
+  // Increment swipe count (skip for premium users)
   app.post("/api/users/:userId/swipe", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
-      const user = await storage.incrementSwipeCount(userId);
-      res.json(user);
+      const user = await storage.getUserById(userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      
+      // Premium users don't consume swipes
+      if (user.isPremium) {
+        return res.json(user);
+      }
+      
+      const updatedUser = await storage.incrementSwipeCount(userId);
+      res.json(updatedUser);
     } catch (err) {
       res.status(500).json({ message: "Failed to record swipe" });
     }

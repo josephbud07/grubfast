@@ -19,8 +19,8 @@ interface SwipeStatus {
 }
 
 export default function Explore() {
-  const { data: session } = useSession();
-  const { data: restaurants, isLoading, isError } = useRestaurants();
+  const { data: session, isLoading: sessionLoading } = useSession();
+  const { data: restaurants, isLoading: restaurantsLoading, isError } = useRestaurants();
   const { mutate: swipeRestaurant } = useSwipeRestaurant();
   const [, setLocation] = useLocation();
   const [userId, setUserId] = useState<string | null>(null);
@@ -113,6 +113,8 @@ export default function Explore() {
     });
   };
 
+  const isLoading = sessionLoading || restaurantsLoading;
+  
   if (isLoading) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-background p-6 text-center">
@@ -128,6 +130,24 @@ export default function Explore() {
     );
   }
 
+  // Redirect to home if no session after loading completes
+  if (!session) {
+    return (
+      <div className="h-screen w-full flex flex-col items-center justify-center bg-background p-6 text-center">
+        <div className="w-20 h-20 bg-muted rounded-full flex items-center justify-center mb-6">
+          <UtensilsCrossed className="w-10 h-10 text-muted-foreground" />
+        </div>
+        <h2 className="text-2xl font-display font-bold mb-2">Session Expired</h2>
+        <p className="text-muted-foreground mb-8">
+          Start a new search to discover restaurants.
+        </p>
+        <Button onClick={() => setLocation("/home")} className="min-w-[150px]">
+          Go to Home
+        </Button>
+      </div>
+    );
+  }
+  
   if (isError || !restaurants || restaurants.length === 0) {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-background p-6 text-center">
