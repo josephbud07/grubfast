@@ -11,10 +11,11 @@ import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface SwipeStatus {
-  plan: string;
+  isPremium: boolean;
   swipesUsedToday: number;
   swipesRemaining: number;
   canSwipe: boolean;
+  nextResetHours: number;
 }
 
 export default function Explore() {
@@ -108,7 +109,7 @@ export default function Explore() {
         
         if (isLike) {
           // Auto-save to favorites for premium users
-          if (userId && swipeStatus && (swipeStatus.plan === "premium" || swipeStatus.plan === "groups")) {
+          if (userId && swipeStatus?.isPremium) {
             saveFavoriteMutation.mutate(restaurant);
           }
           setLocation("/matches");
@@ -144,7 +145,7 @@ export default function Explore() {
         <p className="text-muted-foreground mb-8">
           Try expanding your search radius or price range.
         </p>
-        <Button onClick={() => setLocation("/")} variant="outline" className="min-w-[150px]">
+        <Button onClick={() => setLocation("/home")} variant="outline" className="min-w-[150px]">
           Edit Preferences
         </Button>
       </div>
@@ -166,7 +167,7 @@ export default function Explore() {
           </p>
           <div className="space-y-3">
             <Button 
-              onClick={() => setLocation("/subscription")} 
+              onClick={() => setLocation("/store")} 
               className="w-full"
               data-testid="button-upgrade-swipes"
             >
@@ -199,7 +200,7 @@ export default function Explore() {
            <Button onClick={() => setLocation("/matches")} className="min-w-[140px]">
             See Matches
           </Button>
-          <Button onClick={() => setLocation("/")} variant="outline" className="min-w-[140px]">
+          <Button onClick={() => setLocation("/home")} variant="outline" className="min-w-[140px]">
             Start Over
           </Button>
         </div>
@@ -212,12 +213,12 @@ export default function Explore() {
       <div className="w-full max-w-md flex-1 flex flex-col p-4 pb-24 relative">
         <header className="mb-4 pt-2 px-2 flex items-center justify-between">
           <h1 className="text-2xl font-display font-bold text-foreground">Discover</h1>
-          {userId && swipeStatus && swipeStatus.plan === "free" && (
+          {userId && swipeStatus && !swipeStatus.isPremium && (
             <div className="text-sm text-muted-foreground bg-muted px-3 py-1 rounded-full">
               {swipeStatus.swipesRemaining} swipes left
             </div>
           )}
-          {swipeStatus && (swipeStatus.plan === "premium" || swipeStatus.plan === "groups") && (
+          {swipeStatus?.isPremium && (
             <div className="text-sm text-primary bg-primary/10 px-3 py-1 rounded-full flex items-center gap-1">
               <Crown className="w-3 h-3" /> Premium
             </div>
