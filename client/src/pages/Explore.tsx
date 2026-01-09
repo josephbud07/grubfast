@@ -112,9 +112,8 @@ export default function Explore() {
                 key={nextRestaurant.id}
                 className="absolute inset-0 scale-95 opacity-50 pointer-events-none translate-y-4 -z-10"
               >
-                <div className="w-full h-full rounded-3xl overflow-hidden shadow-lg bg-card border border-border">
-                  {/* Simplified render for background card optimization */}
-                  <div className="w-full h-full bg-muted animate-pulse" /> 
+                <div className="w-full h-full rounded-3xl overflow-hidden shadow-lg">
+                  <RestaurantCard restaurant={nextRestaurant} />
                 </div>
               </div>
             )}
