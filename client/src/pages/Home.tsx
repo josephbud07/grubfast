@@ -168,10 +168,10 @@ export default function Home() {
                       </Button>
                       <Button
                         type="button"
-                        variant={field.value === "group" ? "default" : "outline"}
+                        variant="outline"
                         onClick={() => {
                           if (isPremium) {
-                            field.onChange("group");
+                            setLocation("/groups");
                           } else {
                             setLocation("/store");
                           }

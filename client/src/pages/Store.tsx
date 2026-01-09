@@ -193,7 +193,7 @@ export default function Store() {
           <h3 className="font-semibold mb-4">Free Features</h3>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <Card className="p-3">
-              <div className="text-2xl font-bold text-primary">5</div>
+              <div className="text-2xl font-bold text-primary">15</div>
               <div className="text-muted-foreground">Swipes per day</div>
             </Card>
             <Card className="p-3">
