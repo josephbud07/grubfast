@@ -54,9 +54,30 @@ export const groupSessions = pgTable("group_sessions", {
   groupId: integer("group_id").notNull(),
   sessionId: text("session_id").notNull(), // Links to sessions table
   status: text("status").default("active"), // "active", "voting", "decided", "closed"
+  phase: text("phase").default("individual"), // "individual" or "selection"
   winningRestaurantId: integer("winning_restaurant_id"),
   startedAt: timestamp("started_at").defaultNow(),
   closedAt: timestamp("closed_at"),
+});
+
+// Track member progress in group sessions
+export const groupMemberStatus = pgTable("group_member_status", {
+  id: serial("id").primaryKey(),
+  groupSessionId: integer("group_session_id").notNull(),
+  userId: integer("user_id").notNull(),
+  status: text("status").default("picking"), // "picking", "done"
+  completedAt: timestamp("completed_at"),
+});
+
+// Individual member picks during the individual phase
+export const groupMemberPicks = pgTable("group_member_picks", {
+  id: serial("id").primaryKey(),
+  groupSessionId: integer("group_session_id").notNull(),
+  userId: integer("user_id").notNull(),
+  restaurantId: integer("restaurant_id").notNull(),
+  restaurantName: text("restaurant_name").notNull(),
+  restaurantData: json("restaurant_data"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 // Votes for group sessions
@@ -212,6 +233,16 @@ export const insertGroupMatchSchema = createInsertSchema(groupMatches).omit({
   matchedAt: true 
 });
 
+export const insertGroupMemberStatusSchema = createInsertSchema(groupMemberStatus).omit({ 
+  id: true, 
+  completedAt: true 
+});
+
+export const insertGroupMemberPickSchema = createInsertSchema(groupMemberPicks).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
 // Types
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
@@ -237,3 +268,7 @@ export type GroupSwipe = typeof groupSwipes.$inferSelect;
 export type InsertGroupSwipe = z.infer<typeof insertGroupSwipeSchema>;
 export type GroupMatch = typeof groupMatches.$inferSelect;
 export type InsertGroupMatch = z.infer<typeof insertGroupMatchSchema>;
+export type GroupMemberStatus = typeof groupMemberStatus.$inferSelect;
+export type InsertGroupMemberStatus = z.infer<typeof insertGroupMemberStatusSchema>;
+export type GroupMemberPick = typeof groupMemberPicks.$inferSelect;
+export type InsertGroupMemberPick = z.infer<typeof insertGroupMemberPickSchema>;

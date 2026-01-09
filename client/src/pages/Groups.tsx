@@ -149,7 +149,15 @@ export default function Groups() {
         mode: "food"
       });
       
-      await apiRequest("POST", `/api/groups/${group.id}/sessions`, { sessionId });
+      // Create or get group session
+      const groupSessionRes = await apiRequest("POST", `/api/groups/${group.id}/sessions`, { sessionId });
+      const groupSession = await groupSessionRes.json();
+      localStorage.setItem("current_group_session_id", groupSession.id.toString());
+      
+      // Initialize member status for individual picking phase
+      await apiRequest("POST", `/api/groups/${group.id}/sessions/${groupSession.id}/member-status`, {
+        userId: parseInt(userId!)
+      });
       
       navigate("/cuisines");
     } catch (err) {

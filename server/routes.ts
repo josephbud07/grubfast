@@ -744,5 +744,146 @@ export async function registerRoutes(
     }
   });
 
+  // ==========================================
+  // NEW GROUP MODE FLOW - Individual Picks + Selection Round
+  // ==========================================
+
+  // Initialize member status for individual picking phase
+  app.post("/api/groups/:groupId/sessions/:sessionId/member-status", async (req, res) => {
+    try {
+      const sessionId = parseInt(req.params.sessionId);
+      const { userId } = req.body;
+      
+      // Check if status already exists
+      const existing = await storage.getGroupMemberStatus(sessionId, userId);
+      if (existing) return res.json(existing);
+      
+      const status = await storage.createGroupMemberStatus({
+        groupSessionId: sessionId,
+        userId,
+        status: "picking"
+      });
+      res.status(201).json(status);
+    } catch (err) {
+      console.error("Create member status error:", err);
+      res.status(500).json({ message: "Failed to create member status" });
+    }
+  });
+
+  // Get member's picking status
+  app.get("/api/groups/:groupId/sessions/:sessionId/member-status/:userId", async (req, res) => {
+    const sessionId = parseInt(req.params.sessionId);
+    const userId = parseInt(req.params.userId);
+    const status = await storage.getGroupMemberStatus(sessionId, userId);
+    res.json(status || { status: "picking" });
+  });
+
+  // Get all member statuses for a session
+  app.get("/api/groups/:groupId/sessions/:sessionId/all-statuses", async (req, res) => {
+    const sessionId = parseInt(req.params.sessionId);
+    const statuses = await storage.getAllGroupMemberStatuses(sessionId);
+    const members = await storage.getGroupMembers(parseInt(req.params.groupId));
+    res.json({ statuses, totalMembers: members.length, allDone: statuses.filter(s => s.status === "done").length === members.length });
+  });
+
+  // Save a member's individual pick (restaurant they liked)
+  app.post("/api/groups/:groupId/sessions/:sessionId/picks", async (req, res) => {
+    try {
+      const sessionId = parseInt(req.params.sessionId);
+      const { userId, restaurantId, restaurantName, restaurantData } = req.body;
+      
+      const pick = await storage.createGroupMemberPick({
+        groupSessionId: sessionId,
+        userId,
+        restaurantId,
+        restaurantName,
+        restaurantData
+      });
+      res.status(201).json(pick);
+    } catch (err) {
+      console.error("Save pick error:", err);
+      res.status(500).json({ message: "Failed to save pick" });
+    }
+  });
+
+  // Get member's picks
+  app.get("/api/groups/:groupId/sessions/:sessionId/picks/:userId", async (req, res) => {
+    const sessionId = parseInt(req.params.sessionId);
+    const userId = parseInt(req.params.userId);
+    const picks = await storage.getGroupMemberPicks(sessionId, userId);
+    res.json(picks);
+  });
+
+  // Get all picks for selection round (combined from all members)
+  app.get("/api/groups/:groupId/sessions/:sessionId/all-picks", async (req, res) => {
+    const sessionId = parseInt(req.params.sessionId);
+    const picks = await storage.getAllGroupMemberPicks(sessionId);
+    
+    // Group by restaurant, removing duplicates
+    const restaurantMap = new Map();
+    picks.forEach(pick => {
+      if (!restaurantMap.has(pick.restaurantId)) {
+        restaurantMap.set(pick.restaurantId, {
+          ...pick,
+          pickedBy: [pick.userId],
+          pickCount: 1
+        });
+      } else {
+        const existing = restaurantMap.get(pick.restaurantId);
+        existing.pickedBy.push(pick.userId);
+        existing.pickCount++;
+      }
+    });
+    
+    res.json(Array.from(restaurantMap.values()));
+  });
+
+  // Mark member as done picking
+  app.post("/api/groups/:groupId/sessions/:sessionId/done", async (req, res) => {
+    try {
+      const sessionId = parseInt(req.params.sessionId);
+      const groupId = parseInt(req.params.groupId);
+      const { userId } = req.body;
+      
+      // Update or create member status
+      let status = await storage.getGroupMemberStatus(sessionId, userId);
+      if (status) {
+        status = await storage.updateGroupMemberStatus(sessionId, userId, "done");
+      } else {
+        status = await storage.createGroupMemberStatus({
+          groupSessionId: sessionId,
+          userId,
+          status: "done"
+        });
+      }
+      
+      // Check if all members are done
+      const allStatuses = await storage.getAllGroupMemberStatuses(sessionId);
+      const members = await storage.getGroupMembers(groupId);
+      const doneCount = allStatuses.filter(s => s.status === "done").length;
+      
+      // If all done, move to selection phase
+      if (doneCount >= members.length) {
+        await storage.updateGroupSessionPhase(sessionId, "selection");
+        return res.json({ status, allDone: true, phase: "selection" });
+      }
+      
+      res.json({ status, allDone: false, doneCount, totalMembers: members.length });
+    } catch (err) {
+      console.error("Mark done error:", err);
+      res.status(500).json({ message: "Failed to mark as done" });
+    }
+  });
+
+  // Get session phase
+  app.get("/api/groups/:groupId/sessions/:sessionId/phase", async (req, res) => {
+    const sessionId = parseInt(req.params.sessionId);
+    const session = await storage.getActiveGroupSession(parseInt(req.params.groupId));
+    if (!session || session.id !== sessionId) {
+      return res.status(404).json({ message: "Session not found" });
+    }
+    res.json({ phase: session.phase || "individual" });
+  });
+
   return httpServer;
 }

@@ -8,6 +8,8 @@ import {
   groups,
   groupMembers,
   groupSessions,
+  groupMemberStatus,
+  groupMemberPicks,
   votes,
   decisions,
   friends,
@@ -35,7 +37,11 @@ import {
   type GroupSwipe,
   type InsertGroupSwipe,
   type GroupMatch,
-  type InsertGroupMatch
+  type InsertGroupMatch,
+  type GroupMemberStatus,
+  type InsertGroupMemberStatus,
+  type GroupMemberPick,
+  type InsertGroupMemberPick
 } from "@shared/schema";
 import { eq, and, desc, or } from "drizzle-orm";
 
@@ -95,6 +101,20 @@ export interface IStorage {
   getGroupSwipes(groupSessionId: number, restaurantId: number): Promise<GroupSwipe[]>;
   createGroupMatch(match: InsertGroupMatch): Promise<GroupMatch>;
   getGroupMatches(groupSessionId: number): Promise<GroupMatch[]>;
+  
+  // Group member status operations (for individual phase tracking)
+  createGroupMemberStatus(status: InsertGroupMemberStatus): Promise<GroupMemberStatus>;
+  getGroupMemberStatus(groupSessionId: number, userId: number): Promise<GroupMemberStatus | undefined>;
+  updateGroupMemberStatus(groupSessionId: number, userId: number, status: string): Promise<GroupMemberStatus>;
+  getAllGroupMemberStatuses(groupSessionId: number): Promise<GroupMemberStatus[]>;
+  
+  // Group member picks operations (individual selections)
+  createGroupMemberPick(pick: InsertGroupMemberPick): Promise<GroupMemberPick>;
+  getGroupMemberPicks(groupSessionId: number, userId: number): Promise<GroupMemberPick[]>;
+  getAllGroupMemberPicks(groupSessionId: number): Promise<GroupMemberPick[]>;
+  
+  // Group session phase operations
+  updateGroupSessionPhase(sessionId: number, phase: string): Promise<GroupSession>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -342,6 +362,56 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(groupMatches)
       .where(eq(groupMatches.groupSessionId, groupSessionId))
       .orderBy(desc(groupMatches.matchedAt));
+  }
+  
+  // Group member status operations
+  async createGroupMemberStatus(status: InsertGroupMemberStatus): Promise<GroupMemberStatus> {
+    const [newStatus] = await db.insert(groupMemberStatus).values(status).returning();
+    return newStatus;
+  }
+  
+  async getGroupMemberStatus(groupSessionId: number, userId: number): Promise<GroupMemberStatus | undefined> {
+    const [status] = await db.select().from(groupMemberStatus)
+      .where(and(eq(groupMemberStatus.groupSessionId, groupSessionId), eq(groupMemberStatus.userId, userId)));
+    return status;
+  }
+  
+  async updateGroupMemberStatus(groupSessionId: number, userId: number, status: string): Promise<GroupMemberStatus> {
+    const [updated] = await db.update(groupMemberStatus)
+      .set({ status, completedAt: status === "done" ? new Date() : null })
+      .where(and(eq(groupMemberStatus.groupSessionId, groupSessionId), eq(groupMemberStatus.userId, userId)))
+      .returning();
+    return updated;
+  }
+  
+  async getAllGroupMemberStatuses(groupSessionId: number): Promise<GroupMemberStatus[]> {
+    return await db.select().from(groupMemberStatus)
+      .where(eq(groupMemberStatus.groupSessionId, groupSessionId));
+  }
+  
+  // Group member picks operations
+  async createGroupMemberPick(pick: InsertGroupMemberPick): Promise<GroupMemberPick> {
+    const [newPick] = await db.insert(groupMemberPicks).values(pick).returning();
+    return newPick;
+  }
+  
+  async getGroupMemberPicks(groupSessionId: number, userId: number): Promise<GroupMemberPick[]> {
+    return await db.select().from(groupMemberPicks)
+      .where(and(eq(groupMemberPicks.groupSessionId, groupSessionId), eq(groupMemberPicks.userId, userId)));
+  }
+  
+  async getAllGroupMemberPicks(groupSessionId: number): Promise<GroupMemberPick[]> {
+    return await db.select().from(groupMemberPicks)
+      .where(eq(groupMemberPicks.groupSessionId, groupSessionId));
+  }
+  
+  // Group session phase operations
+  async updateGroupSessionPhase(sessionId: number, phase: string): Promise<GroupSession> {
+    const [updated] = await db.update(groupSessions)
+      .set({ phase })
+      .where(eq(groupSessions.id, sessionId))
+      .returning();
+    return updated;
   }
 }
 

@@ -38,17 +38,57 @@ export default function Explore() {
   const [showGroupMatch, setShowGroupMatch] = useState<any>(null);
   const { toast } = useToast();
 
+  const [groupPhase, setGroupPhase] = useState<"individual" | "selection">("individual");
+  const [picksCount, setPicksCount] = useState(0);
+
   // Read userId and groupId from localStorage after mount
   useEffect(() => {
-    setUserId(localStorage.getItem("userId"));
+    const storedUserId = localStorage.getItem("userId");
+    setUserId(storedUserId);
     const storedGroupId = localStorage.getItem("current_group_id");
+    const storedGroupSessionId = localStorage.getItem("current_group_session_id");
     setGroupId(storedGroupId);
     
-    // If in group mode, fetch or create group session
-    if (storedGroupId && session?.sessionId) {
+    if (storedGroupSessionId) {
+      const sessionIdNum = parseInt(storedGroupSessionId);
+      setGroupSessionId(sessionIdNum);
+      
+      // Fetch current session phase and user's existing picks
+      if (storedGroupId && storedUserId) {
+        fetchSessionPhaseAndPicks(storedGroupId, sessionIdNum, storedUserId);
+      }
+    } else if (storedGroupId && session?.sessionId) {
+      // Fallback: fetch or create group session
       fetchGroupSession(parseInt(storedGroupId), session.sessionId);
     }
   }, [session?.sessionId]);
+
+  // Fetch session phase and user's existing picks count
+  const fetchSessionPhaseAndPicks = async (gId: string, sessionId: number, uId: string) => {
+    try {
+      // Fetch phase
+      const phaseRes = await fetch(`/api/groups/${gId}/sessions/${sessionId}/phase`);
+      const phaseData = await phaseRes.json();
+      
+      // Fetch user's existing picks
+      const picksRes = await fetch(`/api/groups/${gId}/sessions/${sessionId}/picks/${uId}`);
+      const picksData = await picksRes.json();
+      
+      if (Array.isArray(picksData)) {
+        setPicksCount(picksData.length);
+      }
+      
+      if (phaseData.phase) {
+        setGroupPhase(phaseData.phase);
+        // If already in selection phase and user has picks, redirect to selection round
+        if (phaseData.phase === "selection") {
+          setLocation("/group-selection");
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching session phase and picks:", err);
+    }
+  };
 
   const fetchGroupSession = async (gId: number, sessionId: string) => {
     try {
@@ -58,16 +98,65 @@ export default function Explore() {
       
       if (activeSession?.id) {
         setGroupSessionId(activeSession.id);
+        localStorage.setItem("current_group_session_id", activeSession.id.toString());
+        setGroupPhase(activeSession.phase || "individual");
       } else {
         // Create new session
         const createRes = await apiRequest("POST", `/api/groups/${gId}/sessions`, { sessionId });
         const newSession = await createRes.json();
         setGroupSessionId(newSession.id);
+        localStorage.setItem("current_group_session_id", newSession.id.toString());
       }
     } catch (err) {
       console.error("Error fetching group session:", err);
     }
   };
+
+  // Save pick mutation for group individual phase
+  const savePickMutation = useMutation({
+    mutationFn: async (restaurant: any) => {
+      if (!groupId || !groupSessionId || !userId) return;
+      return apiRequest("POST", `/api/groups/${groupId}/sessions/${groupSessionId}/picks`, {
+        userId: parseInt(userId),
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name,
+        restaurantData: {
+          name: restaurant.name,
+          cuisine: restaurant.cuisine,
+          address: restaurant.address,
+          rating: restaurant.rating,
+          priceLevel: restaurant.priceLevel,
+          imageUrl: restaurant.imageUrl
+        }
+      });
+    },
+    onSuccess: () => {
+      setPicksCount(prev => prev + 1);
+    },
+  });
+
+  // Mark member as done picking
+  const markDoneMutation = useMutation({
+    mutationFn: async () => {
+      if (!groupId || !groupSessionId || !userId) return;
+      const res = await apiRequest("POST", `/api/groups/${groupId}/sessions/${groupSessionId}/done`, {
+        userId: parseInt(userId)
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data?.allDone) {
+        setGroupPhase("selection");
+        setLocation("/group-selection");
+      } else {
+        toast({
+          title: "You're done!",
+          description: `Waiting for ${data.totalMembers - data.doneCount} more member(s) to finish picking.`
+        });
+        setLocation("/groups");
+      }
+    },
+  });
 
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -172,12 +261,38 @@ export default function Explore() {
     const restaurant = restaurants[currentIndex];
     const isLike = direction === "right";
 
-    // Handle group mode swiping
-    if (groupId && groupSessionId && userId) {
+    // Handle group mode - individual picking phase (NEW FLOW)
+    if (groupId && groupSessionId && userId && groupPhase === "individual") {
+      if (isLike) {
+        // Save this restaurant as a pick
+        savePickMutation.mutate(restaurant, {
+          onSuccess: () => {
+            toast({
+              title: "Added to your picks!",
+              description: `${restaurant.name} saved for the selection round`
+            });
+            setCurrentIndex(prev => prev + 1);
+          },
+          onError: () => {
+            toast({
+              title: "Error",
+              description: "Failed to save pick",
+              variant: "destructive"
+            });
+          }
+        });
+      } else {
+        // Just skip this restaurant
+        setCurrentIndex(prev => prev + 1);
+      }
+      return;
+    }
+
+    // Handle legacy group mode - simultaneous voting (keeping for backwards compatibility)
+    if (groupId && groupSessionId && userId && groupPhase === "selection") {
       groupSwipeMutation.mutate({ restaurant, liked: isLike }, {
         onSuccess: (result) => {
           if (result.isMatch && result.match) {
-            // Celebrate the group match!
             setShowGroupMatch({
               ...result.match,
               restaurantData: {
@@ -190,17 +305,10 @@ export default function Explore() {
               }
             });
           } else {
-            // Show progress toast if not everyone has swiped yet
-            if (isLike && result.swipedCount && result.memberCount) {
-              toast({
-                title: "Vote recorded!",
-                description: `${result.swipedCount}/${result.memberCount} members have voted on this restaurant`
-              });
-            }
             setCurrentIndex(prev => prev + 1);
           }
         },
-        onError: (err) => {
+        onError: () => {
           toast({
             title: "Error",
             description: "Failed to record group vote",
@@ -340,7 +448,31 @@ export default function Explore() {
   const nextRestaurant = currentIndex + 1 < restaurants.length ? restaurants[currentIndex + 1] : null;
 
   if (!currentRestaurant) {
-     return (
+    // Group mode: show done picking option
+    if (groupId && groupPhase === "individual") {
+      return (
+        <div className="h-screen w-full flex flex-col items-center justify-center bg-background p-6 text-center">
+          <Users className="w-16 h-16 text-primary mb-4" />
+          <h2 className="text-2xl font-display font-bold mb-2">You've seen all options!</h2>
+          <p className="text-muted-foreground mb-2">
+            You picked {picksCount} restaurant{picksCount !== 1 ? 's' : ''} for the selection round.
+          </p>
+          <p className="text-sm text-muted-foreground mb-8">
+            Click below to finish and wait for your group members.
+          </p>
+          <Button 
+            onClick={() => markDoneMutation.mutate()}
+            disabled={markDoneMutation.isPending}
+            className="min-w-[200px]"
+            data-testid="button-finish-picking"
+          >
+            {markDoneMutation.isPending ? "Finishing..." : "Finish Picking"}
+          </Button>
+        </div>
+      );
+    }
+    
+    return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-background p-6 text-center">
         <h2 className="text-2xl font-display font-bold mb-2">That's everyone!</h2>
         <p className="text-muted-foreground mb-8">
@@ -361,6 +493,7 @@ export default function Explore() {
   // Handle ending group session
   const endGroupSession = () => {
     localStorage.removeItem("current_group_id");
+    localStorage.removeItem("current_group_session_id");
     setGroupId(null);
     setGroupSessionId(null);
     setShowGroupMatch(null);
@@ -431,13 +564,18 @@ export default function Explore() {
         <header className="mb-4 pt-2 px-2 flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-display font-bold text-foreground">Discover</h1>
-            {groupId && (
+            {groupId && groupPhase === "individual" && (
               <div className="text-sm text-white bg-gradient-to-r from-purple-500 to-pink-500 px-3 py-1 rounded-full flex items-center gap-1">
-                <Users className="w-3 h-3" /> Group Mode
+                <Users className="w-3 h-3" /> Picking Phase
               </div>
             )}
           </div>
           <div className="flex items-center gap-2">
+            {groupId && groupPhase === "individual" && (
+              <div className="text-sm text-muted-foreground bg-muted px-3 py-1 rounded-full">
+                {picksCount} picks
+              </div>
+            )}
             {!groupId && userId && swipeStatus && !swipeStatus.isPremium && (
               <div className="text-sm text-muted-foreground bg-muted px-3 py-1 rounded-full">
                 {swipeStatus.swipesRemaining} swipes left
@@ -450,6 +588,28 @@ export default function Explore() {
             )}
           </div>
         </header>
+        
+        {groupId && groupPhase === "individual" && (
+          <div className="mb-4 px-2">
+            <Card className="p-3 bg-gradient-to-r from-purple-500/10 to-pink-500/10 border-purple-500/30">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm">
+                  <span className="font-medium">Swipe right on restaurants you like!</span>
+                  <p className="text-muted-foreground text-xs">Your picks will be combined with your group's for voting.</p>
+                </div>
+                <Button 
+                  size="sm" 
+                  onClick={() => markDoneMutation.mutate()}
+                  disabled={markDoneMutation.isPending || picksCount === 0}
+                  className="whitespace-nowrap"
+                  data-testid="button-done-picking"
+                >
+                  {markDoneMutation.isPending ? "..." : "Done Picking"}
+                </Button>
+              </div>
+            </Card>
+          </div>
+        )}
 
         <div className="flex-1 relative w-full h-full">
           <AnimatePresence>

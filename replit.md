@@ -18,11 +18,30 @@ Preferred communication style: Simple, everyday language.
 - **Animations**: Framer Motion for swipe gestures and page transitions
 - **Build Tool**: Vite with hot module replacement
 
-The app follows a mobile-first design with four main pages:
+The app follows a mobile-first design with these main pages:
 1. **Landing** - Location/preferences setup form
 2. **CuisineSwipe** - Swipe through cuisine categories
 3. **Explore** - Swipe through restaurant cards
-4. **Matches** - View liked restaurants
+4. **Matches** - View liked restaurants (with tabs for Food, Nightlife, Saved)
+5. **Groups** - Create/join groups for Group Mode
+6. **GroupSelection** - Selection round voting on combined picks
+7. **Store** - Premium upgrade ($2.99) with features list
+
+### Group Mode Flow (Two-Phase)
+1. **Individual Picking Phase**: Each group member independently:
+   - Selects cuisine preferences
+   - Swipes through restaurants, with right swipes saved as "picks"
+   - Clicks "Done Picking" when finished
+   
+2. **Selection Round Phase**: When all members finish:
+   - All picks are combined (deduped)
+   - Members vote on the combined picks
+   - Winner determined by match votes or highest pick count
+   
+Database tables for Group Mode:
+- `groupMemberStatus` - Tracks member status (picking/done) per session
+- `groupMemberPicks` - Individual restaurant picks per member
+- `groupSessions` - Session phase tracking (individual/selection)
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express

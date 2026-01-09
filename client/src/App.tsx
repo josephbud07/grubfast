@@ -10,6 +10,7 @@ import Explore from "@/pages/Explore";
 import Matches from "@/pages/Matches";
 import Store from "@/pages/Store";
 import Groups from "@/pages/Groups";
+import GroupSelection from "@/pages/GroupSelection";
 import NotFound from "@/pages/not-found";
 import { Navigation } from "@/components/Navigation";
 
@@ -24,6 +25,7 @@ function Router() {
         <Route path="/matches" component={Matches} />
         <Route path="/store" component={Store} />
         <Route path="/groups" component={Groups} />
+        <Route path="/group-selection" component={GroupSelection} />
         <Route component={NotFound} />
       </Switch>
       <Navigation />
