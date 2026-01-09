@@ -112,7 +112,7 @@ export async function registerRoutes(
         rating: String(r.rating),
         priceLevel: r.priceLevel,
         address: r.address,
-        imageUrl: `https://source.unsplash.com/800x600/?${mode === "nightlife" ? "bar" : "restaurant"},${r.cuisine}`
+        imageUrl: `https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&q=80` // More stable fallback URL
       }));
       
       res.json(results);
