@@ -73,7 +73,7 @@ export default function CuisineSwipe() {
             <h1 className="text-3xl font-display font-bold text-foreground">Cravings</h1>
             <p className="text-muted-foreground">What are you in the mood for?</p>
           </div>
-          <div className="text-sm font-bold text-primary/80 bg-primary/10 px-3 py-1 rounded-full">
+          <div className="text-sm font-bold text-black bg-primary px-3 py-1 rounded-full shadow-lg shadow-primary/20">
             {selectedCuisines.length} Selected
           </div>
         </header>

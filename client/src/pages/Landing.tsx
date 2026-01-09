@@ -97,7 +97,7 @@ export default function Landing() {
                         <Button
                           type="button"
                           variant={field.value === "food" ? "default" : "outline"}
-                          className="flex-1 rounded-xl"
+                          className={`flex-1 rounded-xl ${field.value === "food" ? "bg-primary text-black" : "border-primary text-primary hover:bg-primary/10"}`}
                           onClick={() => {
                             field.onChange("food");
                             form.setValue("isAgeVerified", false);
@@ -108,7 +108,7 @@ export default function Landing() {
                         <Button
                           type="button"
                           variant={field.value === "nightlife" ? "default" : "outline"}
-                          className="flex-1 rounded-xl"
+                          className={`flex-1 rounded-xl ${field.value === "nightlife" ? "bg-primary text-black" : "border-primary text-primary hover:bg-primary/10"}`}
                           onClick={() => field.onChange("nightlife")}
                         >
                           Nightlife (21+)
