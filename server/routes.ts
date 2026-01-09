@@ -353,7 +353,7 @@ export async function registerRoutes(
       swipesUsedToday = 0;
     }
     
-    const FREE_SWIPE_LIMIT = 5;
+    const FREE_SWIPE_LIMIT = 15;
     const isPremium = user.isPremium || false;
     const swipesRemaining = isPremium ? 999 : Math.max(0, FREE_SWIPE_LIMIT - swipesUsedToday);
     
