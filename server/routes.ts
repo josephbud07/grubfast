@@ -583,5 +583,149 @@ export async function registerRoutes(
     res.json(decisions);
   });
 
+  // ============ FRIENDS ROUTES ============
+  
+  // Add friend by email
+  app.post("/api/friends/add", async (req, res) => {
+    try {
+      const { userId, friendEmail } = req.body;
+      if (!userId || !friendEmail) return res.status(400).json({ message: "User ID and friend email required" });
+      
+      const friend = await storage.getUserByEmail(friendEmail);
+      if (!friend) return res.status(404).json({ message: "User not found with that email" });
+      if (friend.id === userId) return res.status(400).json({ message: "Cannot add yourself as a friend" });
+      
+      const friendRequest = await storage.addFriend(userId, friend.id);
+      res.status(201).json({ ...friendRequest, friendUser: { id: friend.id, displayName: friend.displayName, email: friend.email } });
+    } catch (err) {
+      console.error("Add friend error:", err);
+      res.status(500).json({ message: "Failed to add friend" });
+    }
+  });
+  
+  // Accept friend request
+  app.post("/api/friends/accept", async (req, res) => {
+    try {
+      const { userId, friendId } = req.body;
+      const friendship = await storage.acceptFriend(userId, friendId);
+      res.json(friendship);
+    } catch (err) {
+      console.error("Accept friend error:", err);
+      res.status(500).json({ message: "Failed to accept friend request" });
+    }
+  });
+  
+  // Get friends list
+  app.get("/api/friends/:userId", async (req, res) => {
+    const userId = parseInt(req.params.userId);
+    const friendships = await storage.getFriends(userId);
+    
+    // Enrich with user info
+    const enriched = await Promise.all(friendships.map(async (f) => {
+      const otherUserId = f.userId === userId ? f.friendId : f.userId;
+      const otherUser = await storage.getUserById(otherUserId);
+      return {
+        ...f,
+        friend: otherUser ? { id: otherUser.id, displayName: otherUser.displayName, email: otherUser.email } : null
+      };
+    }));
+    
+    res.json(enriched);
+  });
+  
+  // Get pending friend requests
+  app.get("/api/friends/:userId/pending", async (req, res) => {
+    const userId = parseInt(req.params.userId);
+    const pending = await storage.getPendingFriendRequests(userId);
+    
+    // Enrich with requester info
+    const enriched = await Promise.all(pending.map(async (f) => {
+      const requester = await storage.getUserById(f.userId);
+      return {
+        ...f,
+        requester: requester ? { id: requester.id, displayName: requester.displayName, email: requester.email } : null
+      };
+    }));
+    
+    res.json(enriched);
+  });
+
+  // ============ GROUP COLLABORATIVE SWIPING ============
+  
+  // Record a group swipe
+  app.post("/api/groups/:groupId/swipe", async (req, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const { groupSessionId, restaurantId, restaurantName, restaurantData, userId, liked } = req.body;
+      
+      // Record the swipe
+      const swipe = await storage.createGroupSwipe({
+        groupId,
+        groupSessionId,
+        restaurantId,
+        restaurantName,
+        restaurantData,
+        userId,
+        liked
+      });
+      
+      // Check if all group members have swiped on this restaurant
+      const members = await storage.getGroupMembers(groupId);
+      const allSwipes = await storage.getGroupSwipes(groupSessionId, restaurantId);
+      
+      // If all members swiped and all liked - it's a match!
+      if (allSwipes.length >= members.length) {
+        const allLiked = allSwipes.every(s => s.liked);
+        if (allLiked) {
+          const match = await storage.createGroupMatch({
+            groupId,
+            groupSessionId,
+            restaurantId,
+            restaurantName: restaurantName || "Unknown",
+            restaurantData
+          });
+          return res.status(201).json({ swipe, match, isMatch: true });
+        }
+      }
+      
+      res.status(201).json({ swipe, isMatch: false, swipedCount: allSwipes.length, memberCount: members.length });
+    } catch (err) {
+      console.error("Group swipe error:", err);
+      res.status(500).json({ message: "Failed to record group swipe" });
+    }
+  });
+  
+  // Get group matches
+  app.get("/api/groups/:groupId/matches", async (req, res) => {
+    const { groupSessionId } = req.query;
+    if (!groupSessionId) return res.status(400).json({ message: "Group session ID required" });
+    const matches = await storage.getGroupMatches(parseInt(groupSessionId as string));
+    res.json(matches);
+  });
+  
+  // Invite friend to group (creates member and sends notification)
+  app.post("/api/groups/:groupId/invite", async (req, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const { email } = req.body;
+      
+      const user = await storage.getUserByEmail(email);
+      if (!user) return res.status(404).json({ message: "User not found with that email" });
+      
+      // Check if already a member
+      const members = await storage.getGroupMembers(groupId);
+      if (members.some(m => m.userId === user.id)) {
+        return res.status(400).json({ message: "User is already a member of this group" });
+      }
+      
+      // Add as member
+      const member = await storage.addGroupMember({ groupId, userId: user.id, role: "member" });
+      res.status(201).json({ member, user: { id: user.id, displayName: user.displayName, email: user.email } });
+    } catch (err) {
+      console.error("Group invite error:", err);
+      res.status(500).json({ message: "Failed to invite to group" });
+    }
+  });
+
   return httpServer;
 }
