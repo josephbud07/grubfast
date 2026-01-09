@@ -9,12 +9,12 @@ interface CuisineCardProps {
 // Generate a deterministic color based on string
 const stringToColor = (str: string) => {
   const colors = [
-    "from-orange-400 to-red-500",
-    "from-blue-400 to-indigo-500",
-    "from-green-400 to-emerald-500",
-    "from-pink-400 to-rose-500",
-    "from-purple-400 to-violet-500",
-    "from-yellow-400 to-orange-500",
+    "from-lime-400 to-lime-600",
+    "from-black to-zinc-900",
+    "from-lime-500 to-black",
+    "from-zinc-800 to-lime-500",
+    "from-black to-lime-700",
+    "from-lime-300 to-zinc-800",
   ];
   let hash = 0;
   for (let i = 0; i < str.length; i++) {

@@ -61,7 +61,7 @@ export default function Landing() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-secondary/30 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-black flex items-center justify-center p-4">
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -69,10 +69,10 @@ export default function Landing() {
         className="w-full max-w-md"
       >
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-primary text-white shadow-lg shadow-primary/30 mb-6 rotate-3">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-primary text-black shadow-lg shadow-primary/30 mb-6 rotate-3">
             <Utensils size={32} />
           </div>
-          <h1 className="text-4xl font-display font-extrabold text-foreground mb-2">
+          <h1 className="text-4xl font-display font-extrabold text-white mb-2">
             Hungry?
           </h1>
           <p className="text-muted-foreground text-lg">
